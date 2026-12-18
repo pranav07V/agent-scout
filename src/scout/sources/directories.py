@@ -31,9 +31,9 @@ def fetch_directories(
         count = 0
         for label, link in _MD_LINK_RE.findall(resp.text):
             slug = extract_github_slug(link)
-            if not slug or link in seen:
+            if not slug or slug.lower() in seen:
                 continue
-            seen.add(link)
+            seen.add(slug.lower())
             out.append(
                 Candidate(
                     url=f"https://github.com/{slug}",

@@ -34,9 +34,13 @@ jobs:
 
       - name: Restore SQLite memory from `data` branch
         run: |
+          # `git show` (not `git checkout <ref> -- file`) so the DB is never staged into
+          # main's index, where a later commit on this checkout would sweep it up.
+          mkdir -p memory
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git fetch origin data --depth=1
-            git checkout origin/data -- memory/scout.sqlite || true
+            git show origin/data:memory/scout.sqlite > memory/scout.sqlite 2>/dev/null \
+              || rm -f memory/scout.sqlite
           fi
 
       - uses: actions/setup-python@v5
@@ -73,6 +77,9 @@ jobs:
         run: |
           if [ -f memory/scout.sqlite ]; then
             cp memory/scout.sqlite /tmp/scout.sqlite
+            # Remove the working copy so switching to `data` can't trip over it.
+            rm -f memory/scout.sqlite memory/scout.sqlite-wal memory/scout.sqlite-shm
+            git stash push --include-untracked --quiet || true
             git config user.name "agent-scout-bot"
             git config user.email "agent-scout-bot@users.noreply.github.com"
             if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then

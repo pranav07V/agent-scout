@@ -9,7 +9,7 @@ import httpx
 from scout.sources.base import Candidate, github_headers
 
 
-def _days_since(iso_ts: str) -> float:
+def days_since(iso_ts: str) -> float:
     if not iso_ts:
         return 365.0
     try:
@@ -43,8 +43,8 @@ def fetch_github_search(
                 continue
             seen.add(full_name)
             stars = int(it.get("stargazers_count") or 0)
-            age_days = _days_since(str(it.get("created_at") or ""))
-            pushed_days = _days_since(str(it.get("pushed_at") or ""))
+            age_days = days_since(str(it.get("created_at") or ""))
+            pushed_days = days_since(str(it.get("pushed_at") or ""))
             topics = [str(t).lower() for t in (it.get("topics") or [])]
             kind_hint = "repo"
             if any("mcp" in t for t in topics) or "mcp" in full_name.lower():

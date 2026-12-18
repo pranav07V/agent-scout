@@ -15,8 +15,14 @@ if (-not (Test-Path $ScoutExe)) {
     exit 1
 }
 
-$Cmd = "git -C `"$RepoPath`" pull --ff-only; & `"$ScoutExe`" sync --apply --repo-dir `"$RepoPath`""
-$Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -Command `"$Cmd`""
+# Single-quote paths inside the -Command string: nested double quotes are stripped by the
+# command-line parser, which breaks any repo path that contains spaces.
+$RepoQ = $RepoPath -replace "'", "''"
+$ScoutQ = $ScoutExe -replace "'", "''"
+$Cmd = "git -C '$RepoQ' pull --ff-only; & '$ScoutQ' sync --apply --repo-dir '$RepoQ'"
+$Action = New-ScheduledTaskAction -Execute "powershell.exe" `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command `"$Cmd`"" `
+    -WorkingDirectory $RepoPath
 $Trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $Trigger.Delay = "PT60S"
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable

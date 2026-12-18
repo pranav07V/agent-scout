@@ -25,9 +25,13 @@ jobs:
 
       - name: Restore SQLite memory from `data` branch
         run: |
+          # `git show` (not `git checkout <ref> -- file`) so the DB is never staged into
+          # main's index, where a later commit on this checkout would sweep it up.
+          mkdir -p memory
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git fetch origin data --depth=1
-            git checkout origin/data -- memory/scout.sqlite || true
+            git show origin/data:memory/scout.sqlite > memory/scout.sqlite 2>/dev/null \
+              || rm -f memory/scout.sqlite
           fi
 
       - uses: actions/setup-python@v5
@@ -55,13 +59,47 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ! git diff --quiet memory/lessons.md config/rubric.yaml library/; then
+          # `git status --porcelain` sees untracked files (e.g. library/retired/) and, unlike
+          # `git diff`, does not error when a pathspec such as library/ does not exist yet.
+          PATHS="memory/lessons.md config/rubric.yaml library"
+          if [ -n "$(git status --porcelain -- $PATHS)" ]; then
             BRANCH="scout/reflect-$(date -u +'%Y-%m-%d')"
             git config user.name "agent-scout-bot"
             git config user.email "agent-scout-bot@users.noreply.github.com"
             git checkout -B "$BRANCH"
-            git add memory/lessons.md config/rubric.yaml library/
+            git add -A -- memory/lessons.md config/rubric.yaml
+            if [ -e library ] || git ls-files --error-unmatch library >/dev/null 2>&1; then
+              git add -A -- library
+            fi
             git commit -m "chore(reflect): weekly lessons & source weight update"
             git push -f origin "$BRANCH"
-            gh pr create --base main --head "$BRANCH"               --title "chore(reflect): weekly Scout learning update ($(date -u +'%Y-%m-%d'))"               --body "Automated weekly reflection based on your merged/closed PR verdicts. Review diff and merge to apply." || true
+            gh pr create --base main --head "$BRANCH" \
+              --title "chore(reflect): weekly Scout learning update ($(date -u +'%Y-%m-%d'))" \
+              --body "Automated weekly reflection based on your merged/closed PR verdicts. Review diff and merge to apply." || true
+          fi
+
+      - name: Persist SQLite memory to `data` branch (sole writer)
+        if: always()
+        run: |
+          if [ -f memory/scout.sqlite ]; then
+            cp memory/scout.sqlite /tmp/scout.sqlite
+            # Remove the working copy so switching to `data` can't trip over it.
+            rm -f memory/scout.sqlite memory/scout.sqlite-wal memory/scout.sqlite-shm
+            git stash push --include-untracked --quiet || true
+            git config user.name "agent-scout-bot"
+            git config user.email "agent-scout-bot@users.noreply.github.com"
+            if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+              git fetch origin data --depth=1
+              git checkout -B data origin/data
+            else
+              git checkout --orphan data
+              git rm -rf . >/dev/null 2>&1 || true
+            fi
+            mkdir -p memory
+            cp /tmp/scout.sqlite memory/scout.sqlite
+            git add -f memory/scout.sqlite
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(data): scout memory (reflect) $(date -u +'%Y-%m-%d %H:%M UTC')"
+              git push origin data
+            fi
           fi

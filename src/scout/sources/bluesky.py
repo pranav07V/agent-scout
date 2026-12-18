@@ -40,7 +40,9 @@ def fetch_bluesky(
                 for feat in facet.get("features") or []:
                     if feat.get("uri"):
                         urls.append(str(feat["uri"]))
-            urls.extend(_URL_RE.findall(text))
+            urls.extend(
+                u for u in _URL_RE.findall(text) if not u.endswith(("...", "\u2026"))
+            )
 
             likes = float(post.get("likeCount") or 0)
             reposts = float(post.get("repostCount") or 0)

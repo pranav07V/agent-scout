@@ -7,7 +7,36 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-_GH_REPO_RE = re.compile(r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
+_GH_REPO_RE = re.compile(r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", re.I)
+# First path segments on github.com that are site pages, not repository owners.
+_RESERVED_GH_PATHS = frozenset(
+    (
+        "topics",
+        "trending",
+        "search",
+        "explore",
+        "settings",
+        "orgs",
+        "sponsors",
+        "marketplace",
+        "features",
+        "apps",
+        "collections",
+        "login",
+        "notifications",
+        "issues",
+        "pulls",
+        "about",
+        "pricing",
+        "enterprise",
+        "events",
+        "readme",
+        "site",
+        "security",
+        "customer-stories",
+        "github-copilot",
+    )
+)
 
 
 @dataclass
@@ -29,8 +58,7 @@ def extract_github_slug(url: str) -> str | None:
     if slug.endswith(".git"):
         slug = slug[:-4]
     parts = slug.split("/")
-    reserved = ("topics", "trending", "search", "explore", "settings")
-    if len(parts) != 2 or parts[0].lower() in reserved:
+    if len(parts) != 2 or parts[0].lower() in _RESERVED_GH_PATHS or parts[1] in (".", ".."):
         return None
     return slug
 

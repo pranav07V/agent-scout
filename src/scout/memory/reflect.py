@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -35,18 +37,26 @@ def ingest_pr_feedback(
     cli = client or httpx.Client(timeout=20.0)
     merged_cnt = 0
     closed_cnt = 0
+    errors = 0
     try:
         headers = github_headers()
         for it in pending:
             pr_num = it.get("pr_number")
             if not pr_num:
                 continue
-            r = cli.get(
-                f"https://api.github.com/repos/{repo_slug}/pulls/{pr_num}", headers=headers
-            )
-            if r.status_code != 200:
+            try:
+                r = cli.get(
+                    f"https://api.github.com/repos/{repo_slug}/pulls/{pr_num}", headers=headers
+                )
+                if r.status_code != 200:
+                    errors += 1
+                    continue
+                pr = r.json()
+            except (httpx.HTTPError, ValueError):
+                errors += 1
                 continue
-            pr = r.json()
+            if not isinstance(pr, dict):
+                continue
             if pr.get("state") != "closed":
                 continue
             is_merged = bool(pr.get("merged"))
@@ -61,47 +71,111 @@ def ingest_pr_feedback(
                 merged_cnt += 1
             else:
                 closed_cnt += 1
-        return {"checked": len(pending), "merged": merged_cnt, "closed": closed_cnt}
+        return {
+            "checked": len(pending),
+            "merged": merged_cnt,
+            "closed": closed_cnt,
+            "errors": errors,
+        }
     finally:
         if own_client:
             cli.close()
 
 
-def enforce_library_hygiene(cfg: ScoutConfig, db: ScoutDB) -> dict[str, Any]:
-    """Enforces active skill cap (30) and retires stale unused skills to library/retired/."""
-    hygiene = cfg.rubric.get("hygiene", {})
-    max_active = int(hygiene.get("max_active_skills", 30))
-    unused_days = int(hygiene.get("retire_after_unused_days", 30))
+def _skill_adopted_at(skill_dir: Path) -> str:
+    """When a skill entered the library: `.scout-meta.yaml` vetted_at, else folder mtime."""
+    meta_path = skill_dir / ".scout-meta.yaml"
+    if meta_path.is_file():
+        try:
+            meta = yaml.safe_load(meta_path.read_text(encoding="utf-8")) or {}
+            vetted = str(meta.get("vetted_at") or "") if isinstance(meta, dict) else ""
+            if vetted:
+                return vetted
+        except (yaml.YAMLError, OSError):
+            pass
+    try:
+        return datetime.fromtimestamp(skill_dir.stat().st_mtime, UTC).isoformat()
+    except OSError:
+        return ""
+
+
+def enforce_library_hygiene(
+    cfg: ScoutConfig, db: ScoutDB, *, apply: bool = True
+) -> dict[str, Any]:
+    """Enforces the active skill cap by retiring the least-recently-used skills.
+
+    "Recency" is the last recorded usage, falling back to when the skill was adopted, so
+    skills with no usage data are not retired in arbitrary (alphabetical) order. With
+    `apply=False` it only reports what would be retired.
+    """
+    hygiene = cfg.rubric.get("hygiene") or {}
+    max_active = max(0, int(hygiene.get("max_active_skills", 30)))
 
     skills_dir = cfg.library_dir / "skills"
     retired_dir = cfg.library_dir / "retired"
     if not skills_dir.is_dir():
-        return {"active_count": 0, "retired": []}
+        return {"active_count": 0, "retired": [], "applied": apply}
 
     active = sorted(p for p in skills_dir.iterdir() if p.is_dir())
-    retired: list[str] = []
-    cutoff = (datetime.now(UTC) - timedelta(days=unused_days)).isoformat()
+    if len(active) <= max_active:
+        return {"active_count": len(active), "retired": [], "applied": apply}
 
-    # Check last usage timestamp per skill
     usage_rows = db.conn.execute(
         "SELECT skill_name, MAX(ts) AS last_ts FROM usage GROUP BY skill_name"
     ).fetchall()
     last_used = {str(r["skill_name"]): str(r["last_ts"]) for r in usage_rows}
 
-    if len(active) > max_active:
-        # Retire oldest/least-used skills above cap
-        scored = sorted(active, key=lambda p: last_used.get(p.name, ""))
-        overflow = scored[: len(active) - max_active]
-        retired_dir.mkdir(parents=True, exist_ok=True)
-        for p in overflow:
-            if last_used.get(p.name, "") < cutoff or len(active) - len(retired) > max_active:
-                dst = retired_dir / p.name
-                if dst.exists():
-                    shutil.rmtree(dst)
-                shutil.move(str(p), str(dst))
-                retired.append(p.name)
+    def recency(p: Path) -> tuple[str, str]:
+        return (last_used.get(p.name) or _skill_adopted_at(p), p.name)
 
-    return {"active_count": len(active) - len(retired), "retired": retired}
+    overflow = sorted(active, key=recency)[: len(active) - max_active]
+    retired: list[str] = []
+    if apply:
+        retired_dir.mkdir(parents=True, exist_ok=True)
+    for p in overflow:
+        if apply:
+            dst = retired_dir / p.name
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.move(str(p), str(dst))
+        retired.append(p.name)
+
+    return {"active_count": len(active) - len(retired), "retired": retired, "applied": apply}
+
+
+_WEIGHT_LINE_RE = re.compile(r"^(\s+)([A-Za-z0-9_.-]+)\s*:\s*([-+0-9.eE]+)(\s*(?:#.*)?)$")
+
+
+def update_source_weights_text(text: str, updates: dict[str, float]) -> str:
+    """Rewrites only `source_weights:` values in rubric.yaml, preserving comments/layout."""
+    lines = text.splitlines()
+    start = next(
+        (i for i, ln in enumerate(lines) if re.match(r"^source_weights\s*:\s*(#.*)?$", ln)),
+        None,
+    )
+    if start is None:
+        block = ["", "source_weights:"] + [f"  {k}: {v}" for k, v in updates.items()]
+        return "\n".join(lines + block) + "\n"
+
+    end = start + 1
+    indent = "  "
+    while end < len(lines) and (not lines[end].strip() or lines[end][:1] in (" ", "\t")):
+        end += 1
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1  # keep trailing blank lines outside the block
+
+    remaining = dict(updates)
+    for i in range(start + 1, end):
+        m = _WEIGHT_LINE_RE.match(lines[i])
+        if not m:
+            continue
+        indent = m.group(1)
+        key = m.group(2)
+        if key in remaining:
+            lines[i] = f"{indent}{key}: {remaining.pop(key)}{m.group(4)}"
+    new_lines = [f"{indent}{k}: {v}" for k, v in remaining.items()]
+    lines[end:end] = new_lines
+    return "\n".join(lines) + "\n"
 
 
 def run_reflect(
@@ -124,7 +198,7 @@ def run_reflect(
     ).fetchall()
 
     if not fb_rows:
-        hygiene = enforce_library_hygiene(cfg, db)
+        hygiene = enforce_library_hygiene(cfg, db, apply=apply_local)
         return {"status": "no_feedback_yet", "metrics": metrics, "hygiene": hygiene}
 
     fb_lines = [
@@ -155,27 +229,37 @@ def run_reflect(
         schema=ReflectionProposal,
         use_cache=False,
     )
-    hygiene = enforce_library_hygiene(cfg, db)
+    hygiene = enforce_library_hygiene(cfg, db, apply=apply_local)
     if proposal is None:
         return {"status": "llm_unavailable", "metrics": metrics, "hygiene": hygiene}
 
-    retired = set(proposal.retire_lessons)
-    updated_lessons = [item for item in current_lessons if item not in retired]
+    def _norm(text: str) -> str:
+        return " ".join(text.strip().lstrip("-").split()).lower()
+
+    retired = {_norm(r) for r in proposal.retire_lessons}
+    updated_lessons = [item for item in current_lessons if _norm(item) not in retired]
+    existing = {_norm(item) for item in updated_lessons}
     for nl in proposal.new_lessons:
-        if nl not in updated_lessons:
-            updated_lessons.append(nl)
-            db.upsert_lesson(nl)
+        clean = " ".join(nl.split())
+        if clean and _norm(clean) not in existing:
+            updated_lessons.append(clean)
+            existing.add(_norm(clean))
 
     if apply_local:
         write_lessons_md(cfg.lessons_path, updated_lessons)
-        if proposal.source_weight_adjustments:
+        for nl in updated_lessons:
+            db.upsert_lesson(nl)
+        updates = {
+            str(src): round(min(1.6, max(0.5, float(val))), 2)
+            for src, val in proposal.source_weight_adjustments.items()
+            if re.fullmatch(r"[A-Za-z0-9_.-]+", str(src))
+        }
+        if updates:
             rubric_path = cfg.repo_root / "config" / "rubric.yaml"
-            rubric = dict(cfg.rubric)
-            weights = dict(rubric.get("source_weights") or {})
-            for src, val in proposal.source_weight_adjustments.items():
-                weights[src] = round(min(1.6, max(0.5, float(val))), 2)
-            rubric["source_weights"] = weights
-            rubric_path.write_text(yaml.safe_dump(rubric, sort_keys=False), encoding="utf-8")
+            original = rubric_path.read_text(encoding="utf-8") if rubric_path.is_file() else ""
+            rubric_path.write_text(
+                update_source_weights_text(original, updates), encoding="utf-8"
+            )
 
     return {
         "status": "ok",

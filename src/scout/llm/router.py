@@ -28,6 +28,17 @@ def _make_cache_key(task: str, tier: str, user_prompt: str, schema_name: str) ->
     return f"{task}:{digest[:24]}"
 
 
+def _guard_verdict_is_flagged(verdict_text: str, threshold: float = 0.5) -> bool:
+    """Prompt Guard may answer with a label (INJECTION/JAILBREAK/BENIGN) or a 0-1 score."""
+    text = verdict_text.strip().upper()
+    if "INJECTION" in text or "JAILBREAK" in text or "MALICIOUS" in text:
+        return True
+    try:
+        return float(text) >= threshold
+    except ValueError:
+        return False
+
+
 class LLMRouter:
     """Routes structured JSON LLM calls across configured free-tier provider chains."""
 
@@ -205,12 +216,8 @@ class LLMRouter:
                 latency_ms=latency_ms,
             )
             verdict_text = res.text.strip().upper()
-            flagged = (
-                "INJECTION" in verdict_text
-                or "JAILBREAK" in verdict_text
-                or verdict_text == "1"
-            )
-            return flagged, f"{provider}:{model}:{verdict_text[:32]}"
+            label = f"{provider}:{model}:{verdict_text[:32]}"
+            return _guard_verdict_is_flagged(verdict_text), label
         return None, "unavailable"
 
     def provider_status(self) -> list[dict[str, Any]]:

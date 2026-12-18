@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -12,6 +13,10 @@ import httpx
 from scout.sources.base import Candidate, extract_github_slug, github_headers
 
 _URL_RE = re.compile(r'https?://[^\s<>()"\']+')
+_VALID_KIND_HINTS = frozenset(("skill", "mcp", "tool_site", "repo"))
+# On a public repo anyone can comment on the inbox issue. Only people with write/triage
+# access may inject high-priority leads (which skip archived/fork/megarepo filters).
+_DEFAULT_TRUSTED_ASSOCIATIONS = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
 def parse_dispatch_payload(raw_json: str) -> list[Candidate]:
@@ -36,13 +41,18 @@ def parse_dispatch_payload(raw_json: str) -> list[Candidate]:
             meta["full_name"] = slug
             meta["owner"] = slug.split("/")[0]
             meta["default_branch"] = "main"
+        if not url.lower().startswith(("http://", "https://")):
+            continue
+        kind_hint = str(it.get("kind_hint") or "").strip().lower()
+        if kind_hint not in _VALID_KIND_HINTS:
+            kind_hint = "repo" if slug else "tool_site"
         out.append(
             Candidate(
                 url=url,
                 title=str(it.get("title") or slug or url)[:200],
                 text=str(it.get("summary") or it.get("reason") or "")[:1500],
                 source="pc_signal",
-                kind_hint=str(it.get("kind_hint") or ("repo" if slug else "tool_site")),
+                kind_hint=kind_hint,
                 signals={"inbox_priority": 1.0},
                 metadata=meta,
             )
@@ -68,6 +78,12 @@ def fetch_inbox(
         return out
 
     label = str(inbox_cfg.get("issue_label") or "inbox")
+    trusted = {
+        str(a).upper()
+        for a in (inbox_cfg.get("trusted_associations") or _DEFAULT_TRUSTED_ASSOCIATIONS)
+    }
+    lookback_days = int(inbox_cfg.get("comment_lookback_days", 21))
+    since = (datetime.now(UTC) - timedelta(days=lookback_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     resp = client.get(
         f"https://api.github.com/repos/{repo}/issues",
         params={"state": "open", "labels": label, "per_page": 10},
@@ -81,15 +97,23 @@ def fetch_inbox(
         if "pull_request" in issue:
             continue
         issue_num = issue.get("number")
-        texts = [f"{issue.get('title') or ''}\n{issue.get('body') or ''}"]
+        texts: list[str] = []
+        if str(issue.get("author_association") or "").upper() in trusted:
+            texts.append(f"{issue.get('title') or ''}\n{issue.get('body') or ''}")
         if issue_num:
+            # Comments come back oldest-first; `since` keeps a long-lived pinned inbox issue
+            # from hiding new links behind its first page of old comments.
             c_resp = client.get(
                 f"https://api.github.com/repos/{repo}/issues/{issue_num}/comments",
-                params={"per_page": 30},
+                params={"per_page": 100, "since": since},
                 headers=github_headers(),
             )
             if c_resp.status_code == 200:
-                texts.extend(str(cm.get("body") or "") for cm in c_resp.json())
+                texts.extend(
+                    str(cm.get("body") or "")
+                    for cm in c_resp.json()
+                    if str(cm.get("author_association") or "").upper() in trusted
+                )
 
         for blob in texts:
             for url in _URL_RE.findall(blob):

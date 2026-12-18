@@ -8,22 +8,43 @@ from typing import Any
 from scout.config import ScoutConfig
 from scout.llm.router import LLMRouter
 from scout.llm.schemas import TriageBatchResult
+from scout.llm.untrusted import neutralize_untrusted, untrusted_attr
 from scout.memory.db import ScoutDB
+from scout.memory.lessons import read_lessons_md
 from scout.pipeline.dedupe import filter_and_rank_discovered
 
 
 def load_active_lessons(cfg: ScoutConfig, db: ScoutDB, limit: int = 5) -> list[str]:
-    lessons = db.get_active_lessons(limit=limit)
-    if len(lessons) < limit and cfg.lessons_path.is_file():
-        for line in cfg.lessons_path.read_text(encoding="utf-8").splitlines():
-            s = line.strip()
-            if s.startswith("- ") and len(s) > 6:
-                text = s[2:].strip()
-                if text not in lessons:
-                    lessons.append(text)
-            if len(lessons) >= limit:
-                break
-    return lessons[:limit]
+    """Returns the newest `limit` lessons.
+
+    `memory/lessons.md` is the source of truth: it is what humans review and merge via the
+    weekly reflect PR (retirements included). The DB copy is only a fallback/history.
+    """
+    if limit <= 0:
+        return []
+    lessons = read_lessons_md(cfg.lessons_path)
+    if not lessons:
+        lessons = list(reversed(db.get_active_lessons(limit=limit)))
+    return lessons[-limit:]
+
+
+def _triage_excerpt(item: dict[str, Any], meta: dict[str, Any], max_chars: int) -> str:
+    """Prefers the fetched README/SKILL.md (up to max_chars) over the short stored summary."""
+    fetched: dict[str, str] = dict(meta.get("fetched_files") or {})
+    preferred = [p for p in fetched if p.lower().endswith("readme.md")]
+    preferred += list(meta.get("skill_paths") or [])
+    for path in preferred:
+        text = fetched.get(path)
+        if text:
+            return text[:max_chars]
+    return str(item.get("summary") or "")[:max_chars]
+
+
+def _mark_needs_retry(db: ScoutDB, item: dict[str, Any]) -> None:
+    attempts = int(json.loads(item.get("metadata_json") or "{}").get("triage_attempts", 0))
+    db.update_item(
+        item["id"], status="needs_retry", metadata_patch={"triage_attempts": attempts + 1}
+    )
 
 
 def run_triage(
@@ -71,11 +92,12 @@ def run_triage(
         parts: list[str] = []
         for it in batch:
             meta = json.loads(it.get("metadata_json") or "{}")
-            excerpt = str(it.get("summary") or "")[:max_chars]
+            excerpt = neutralize_untrusted(_triage_excerpt(it, meta, max_chars))
             parts.append(
-                f'<UNTRUSTED_DATA item_id="{it["id"]}" source="{it["source"]}" '
-                f'url="{it["url"]}" has_skill_md="{meta.get("has_skill_md", False)}">\n'
-                f'TITLE: {it["title"]}\n'
+                f'<UNTRUSTED_DATA item_id="{untrusted_attr(it["id"])}" '
+                f'source="{untrusted_attr(it["source"])}" url="{untrusted_attr(it["url"])}" '
+                f'has_skill_md="{bool(meta.get("has_skill_md", False))}">\n'
+                f"TITLE: {neutralize_untrusted(str(it['title']))}\n"
                 f"EXCERPT:\n{excerpt}\n"
                 "</UNTRUSTED_DATA>"
             )
@@ -93,16 +115,16 @@ def run_triage(
         )
         if res is None:
             for it in batch:
-                db.update_item(it["id"], status="needs_retry")
+                _mark_needs_retry(db, it)
                 db.record_decision(it["id"], "triage", "needs_retry", reason="llm_unavailable")
                 needs_retry += 1
             continue
 
-        by_id = {r.item_id: r for r in res.results}
+        by_id = {r.item_id.strip(): r for r in res.results}
         for it in batch:
             scored = by_id.get(it["id"])
             if scored is None:
-                db.update_item(it["id"], status="needs_retry")
+                _mark_needs_retry(db, it)
                 db.record_decision(
                     it["id"], "triage", "needs_retry", reason="missing_from_batch", model=used_model
                 )

@@ -23,6 +23,14 @@ from scout.sources.x import fetch_x
 logger = logging.getLogger(__name__)
 
 _SCRIPT_EXTS = (".sh", ".bash", ".ps1", ".bat", ".cmd", ".py", ".js", ".ts")
+_MAX_TEXT_CHARS = 12000
+# SKILL.md is copied verbatim into the library, so it must never be silently truncated.
+_MAX_SKILL_CHARS = 100_000
+
+
+def _is_skill_md(path: str) -> bool:
+    low = path.lower()
+    return low == "skill.md" or low.endswith("/skill.md")
 
 
 def enrich_github_candidate(cand: Candidate, *, client: httpx.Client) -> Candidate:
@@ -30,6 +38,8 @@ def enrich_github_candidate(cand: Candidate, *, client: httpx.Client) -> Candida
     slug = cand.metadata.get("full_name") or extract_github_slug(cand.url)
     if not slug:
         return cand
+    cand.metadata.setdefault("full_name", slug)
+    cand.metadata.setdefault("owner", slug.split("/")[0])
     headers = github_headers()
 
     # 1. Repo metadata (if not already populated by github_search)
@@ -72,7 +82,7 @@ def enrich_github_candidate(cand: Candidate, *, client: httpx.Client) -> Candida
                 continue
             p = str(node.get("path") or "")
             low = p.lower()
-            if low.endswith("skill.md"):
+            if _is_skill_md(p):
                 skill_paths.append(p)
             elif low == "readme.md":
                 readme_path = p
@@ -86,13 +96,18 @@ def enrich_github_candidate(cand: Candidate, *, client: httpx.Client) -> Candida
 
     # 4. Fetch raw README, first SKILL.md, and up to 3 small scripts as text for static vetting
     fetched_files: dict[str, str] = {}
+    truncated: list[str] = []
     raw_base = f"https://raw.githubusercontent.com/{slug}/{ref}"
     for path in ([readme_path] + skill_paths[:2] + script_paths[:3]):
         r_raw = client.get(f"{raw_base}/{path}", headers={"User-Agent": "agent-scout/0.1"})
         if r_raw.status_code == 200 and r_raw.text:
-            fetched_files[path] = r_raw.text[:12000]
+            cap = _MAX_SKILL_CHARS if _is_skill_md(path) else _MAX_TEXT_CHARS
+            if len(r_raw.text) > cap:
+                truncated.append(path)
+            fetched_files[path] = r_raw.text[:cap]
 
     cand.metadata["fetched_files"] = fetched_files
+    cand.metadata["truncated_files"] = truncated
     if readme_path in fetched_files:
         cand.text = fetched_files[readme_path][:6000]
     elif skill_paths and skill_paths[0] in fetched_files:
@@ -147,6 +162,9 @@ def run_discover(
         max_enrich = int(src.get("max_enrich_per_run", 20))
 
         for cand in all_cands:
+            if "stars" in cand.signals:
+                # Heuristics and vetting read stars from metadata, not the signals table.
+                cand.metadata["stars"] = cand.signals["stars"]
             item_id, is_new = db.upsert_item(
                 url=cand.url,
                 source=cand.source,
@@ -163,6 +181,8 @@ def run_discover(
                 if enrich and enriched_count < max_enrich and extract_github_slug(cand.url):
                     try:
                         enrich_github_candidate(cand, client=cli)
+                        if "stars" in cand.signals:
+                            cand.metadata["stars"] = cand.signals["stars"]
                         db.update_item(
                             item_id,
                             kind=cand.kind_hint,

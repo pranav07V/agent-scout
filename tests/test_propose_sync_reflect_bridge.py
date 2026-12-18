@@ -17,7 +17,7 @@ from scout.llm.router import LLMRouter
 from scout.memory.db import ScoutDB
 from scout.memory.reflect import run_reflect
 from scout.pipeline.propose import build_library_files, send_telegram_pr_alert
-from scout.sync.symlink import sync_skills
+from scout.sync.symlink import is_link_or_junction, sync_skills
 from scout.sync.targets import SyncTarget
 
 # Allow importing standalone bridge/scout_bridge.py
@@ -125,7 +125,7 @@ class TestProposeSyncReflectBridge(unittest.TestCase):
         # Apply creates link and preserves user-owned directory
         applied = sync_skills(self.cfg, apply=True, targets_override=[target])
         self.assertEqual(applied["mode"], "apply")
-        self.assertTrue((target_dir / "unslop-anything").is_symlink())
+        self.assertTrue(is_link_or_junction(target_dir / "unslop-anything"))
         self.assertEqual((target_dir / "my-manual-skill" / "SKILL.md").read_text(), "USER OWNED")
         self.assertEqual(len(applied["skipped"]), 1)
 

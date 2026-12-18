@@ -46,11 +46,20 @@ def filter_and_rank_discovered(
     limit: int = 24,
 ) -> list[dict[str, Any]]:
     """Filters discovered items with free heuristics + FTS5 dedupe and returns ranked candidates."""
+    # `needs_retry` items (LLM outage or missing from a batch) are re-queued, up to a cap,
+    # so a transient provider failure never strands a candidate forever.
+    max_attempts = int(cfg.rubric.get("triage", {}).get("max_triage_attempts", 3))
     discovered = db.list_items_by_status("discovered", limit=100)
+    discovered += db.list_items_by_status("needs_retry", limit=50)
     passing: list[tuple[float, dict[str, Any]]] = []
 
     for item in discovered:
         item_id = item["id"]
+        attempts = int(json.loads(item.get("metadata_json") or "{}").get("triage_attempts", 0))
+        if item["status"] == "needs_retry" and attempts >= max_attempts:
+            db.update_item(item_id, status="dropped_triage_failed")
+            db.record_decision(item_id, "triage", "drop", reason=f"gave_up_after_{attempts}")
+            continue
         keep, h_score, reason = compute_heuristic_score(item, cfg)
         if not keep:
             db.update_item(item_id, status="dropped_heuristic")

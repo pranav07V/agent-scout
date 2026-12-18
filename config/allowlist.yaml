@@ -20,4 +20,5 @@ scrutiny:
     - "codex"
     - "openai"
     - "gemini"
-    - "mcp"
+    # Generic ecosystem terms such as "mcp" are deliberately NOT listed: community `mcp-*`
+    # repos are the norm, not brand lookalikes.

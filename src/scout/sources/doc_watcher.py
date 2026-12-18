@@ -11,7 +11,7 @@ import httpx
 from scout.memory.db import ScoutDB
 from scout.sources.base import Candidate
 
-_SCRIPT_STYLE_RE = re.compile(r"<(script|style)[^>]*>.*?</>", re.S | re.I)
+_SCRIPT_STYLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.S | re.I)
 _TAG_RE = re.compile(r"<[^>]+>")
 
 

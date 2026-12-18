@@ -6,6 +6,7 @@ triage:
   batch_size: 6
   max_readme_chars: 2800
   max_lessons_injected: 5
+  max_triage_attempts: 3  # needs_retry items are re-queued up to this many times
 
 # Heuristic pre-filter (runs before any LLM call, $0)
 heuristics:
@@ -17,13 +18,12 @@ heuristics:
 
 proposals:
   max_prs_per_day: 3
-  digest_issue_title: "scout-digest"
-  open_digest_for_runner_ups: true
+  max_pr_attempts: 3  # GitHub API failures are retried on later runs up to this many times
 
 hygiene:
   max_active_skills: 30
-  retire_after_unused_days: 30
-  retire_after_rejections: 2
+  # Over the cap, the least-recently-adopted skills move to library/retired/ in the weekly
+  # reflect PR. Usage-based and rejection-based retirement are not tracked: retire manually.
 
 source_weights:
   inbox: 1.50

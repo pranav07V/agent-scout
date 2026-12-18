@@ -7,6 +7,7 @@ import html
 import json
 import os
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -16,6 +17,7 @@ import yaml
 from scout.config import ScoutConfig
 from scout.llm.router import LLMRouter
 from scout.llm.schemas import ToolCardDraft
+from scout.llm.untrusted import neutralize_untrusted, untrusted_attr
 from scout.memory.db import ScoutDB
 from scout.sources.base import github_headers
 
@@ -28,9 +30,42 @@ def slugify(name: str) -> str:
     return slug if _SAFE_SLUG_RE.fullmatch(slug) else "unnamed-item"
 
 
+class GitHubProposeError(RuntimeError):
+    """GitHub API failed while opening a PR (credentials were present)."""
+
+
+def _resolve_slug(base: str, item: dict[str, Any], is_taken: Callable[[str], bool]) -> str:
+    """Avoids clobbering a different library entry that already uses `base`."""
+    if not is_taken(base):
+        return base
+    meta = json.loads(item.get("metadata_json") or "{}")
+    owner = str(meta.get("owner") or "")
+    if owner:
+        with_owner = slugify(f"{owner}-{base}")
+        if with_owner != "unnamed-item" and not is_taken(with_owner):
+            return with_owner
+    return slugify(f"{base[:39]}-{str(item.get('id') or '')[:8]}")
+
+
+def _never_taken(_: str) -> bool:
+    return False
+
+
+def _code_fence(text: str) -> str:
+    """A backtick fence longer than any backtick run inside `text` (so it cannot break out)."""
+    longest = 0
+    run = 0
+    for ch in text:
+        run = run + 1 if ch == "`" else 0
+        longest = max(longest, run)
+    return "`" * max(3, longest + 1)
+
+
 def build_library_files(
     item: dict[str, Any],
     router: LLMRouter,
+    *,
+    is_taken: Callable[[str], bool] = _never_taken,
 ) -> tuple[str, dict[str, str]]:
     """
     Produces relative library files to commit for a vetted_pass item.
@@ -44,7 +79,7 @@ def build_library_files(
     kind = str(item.get("kind") or "repo")
     title = str(item.get("title") or "item")
     raw_name = title.split("/")[-1] if "/" in title else title
-    slug = slugify(raw_name)
+    slug = _resolve_slug(slugify(raw_name), item, is_taken)
     fetched: dict[str, str] = dict(meta.get("fetched_files") or {})
     skill_paths: list[str] = list(meta.get("skill_paths") or [])
     commit_sha = str(item.get("commit_sha") or meta.get("commit_sha") or "")
@@ -102,10 +137,10 @@ def build_library_files(
         '"when_to_use": ["..."], "needs_auth": false, "auth_notes": "...", "sample_usage": "..."}'
     )
     user_prompt = (
-        f'<UNTRUSTED_DATA url="{item["url"]}">\n'
-        f"TITLE: {title}\n"
-        f"SUMMARY: {item.get('summary') or ''}\n"
-        f"EXCERPT:\n{next(iter(fetched.values()), '')[:3000]}\n"
+        f'<UNTRUSTED_DATA url="{untrusted_attr(item["url"])}">\n'
+        f"TITLE: {neutralize_untrusted(title)}\n"
+        f"SUMMARY: {neutralize_untrusted(str(item.get('summary') or ''))}\n"
+        f"EXCERPT:\n{neutralize_untrusted(next(iter(fetched.values()), '')[:3000])}\n"
         "</UNTRUSTED_DATA>"
     )
     draft, _ = router.complete(
@@ -116,7 +151,9 @@ def build_library_files(
         schema=ToolCardDraft,
     )
     if draft is not None:
-        slug = slugify(draft.slug or slug)
+        slug = _resolve_slug(slugify(draft.slug or slug), item, is_taken)
+        sample = draft.sample_usage or item["url"]
+        fence = _code_fence(sample)
         bullets = (
             "\n".join(f"- {b}" for b in draft.when_to_use)
             or "- Use when matching task arises."
@@ -135,7 +172,7 @@ def build_library_files(
             f"{draft.what_it_does}\n\n"
             f"## When to Use\n{bullets}\n\n"
             f"## Auth\n{draft.auth_notes}\n\n"
-            f"## Sample Usage\n```\n{draft.sample_usage or item['url']}\n```\n\n"
+            f"## Sample Usage\n{fence}\n{sample}\n{fence}\n\n"
             f"## Source\n- {item['url']}\n"
         )
     else:
@@ -178,6 +215,11 @@ def format_pr_body(item: dict[str, Any], slug: str, files: dict[str, str]) -> st
     )
 
 
+def github_pr_ready(repo_slug: str) -> bool:
+    """True when a token and an `owner/repo` slug are configured for opening PRs."""
+    return "Authorization" in github_headers() and bool(repo_slug) and "/" in repo_slug
+
+
 def open_github_pr(
     *,
     repo_slug: str,
@@ -187,62 +229,90 @@ def open_github_pr(
     files: dict[str, str],
     client: httpx.Client,
     base_branch: str = "main",
+    branch: str | None = None,
+    labels: list[str] | None = None,
 ) -> dict[str, Any] | None:
-    """Creates a branch, commits files via GitHub Contents API, and opens a PR."""
+    """Creates a branch, commits files via GitHub Contents API, and opens a PR.
+
+    Returns None when no GitHub credentials/repo are configured. Raises GitHubProposeError
+    when credentials are present but the API fails, so callers can retry later instead of
+    silently losing the proposal.
+    """
+    if not github_pr_ready(repo_slug):
+        return None
     headers = github_headers()
-    if "Authorization" not in headers or not repo_slug or "/" not in repo_slug:
-        return None
+    api = f"https://api.github.com/repos/{repo_slug}"
+    branch = branch or f"scout/{slug}"
+    try:
+        ref_resp = client.get(f"{api}/git/ref/heads/{base_branch}", headers=headers)
+        if ref_resp.status_code != 200:
+            raise GitHubProposeError(f"base_ref_http_{ref_resp.status_code}")
+        base_sha = ref_resp.json()["object"]["sha"]
 
-    ref_resp = client.get(
-        f"https://api.github.com/repos/{repo_slug}/git/ref/heads/{base_branch}",
-        headers=headers,
-    )
-    if ref_resp.status_code != 200:
-        return None
-    base_sha = ref_resp.json()["object"]["sha"]
-    branch = f"scout/{slug}"
-
-    # Create branch (ignore 422 if branch already exists)
-    client.post(
-        f"https://api.github.com/repos/{repo_slug}/git/refs",
-        headers=headers,
-        json={"ref": f"refs/heads/{branch}", "sha": base_sha},
-    )
-
-    for rel_path, content in files.items():
-        b64 = base64.b64encode(content.encode("utf-8")).decode("ascii")
-        existing_sha = None
-        chk = client.get(
-            f"https://api.github.com/repos/{repo_slug}/contents/{rel_path}",
-            params={"ref": branch},
+        # Create branch; 422 means it already exists (e.g. a previous partial attempt).
+        br = client.post(
+            f"{api}/git/refs",
             headers=headers,
+            json={"ref": f"refs/heads/{branch}", "sha": base_sha},
         )
-        if chk.status_code == 200 and isinstance(chk.json(), dict):
-            existing_sha = chk.json().get("sha")
-        payload: dict[str, Any] = {
-            "message": f"feat(library): propose {slug}",
-            "content": b64,
-            "branch": branch,
-        }
-        if existing_sha:
-            payload["sha"] = existing_sha
-        put_r = client.put(
-            f"https://api.github.com/repos/{repo_slug}/contents/{rel_path}",
-            headers=headers,
-            json=payload,
-        )
-        if put_r.status_code not in (200, 201):
-            return None
+        if br.status_code not in (200, 201, 422):
+            raise GitHubProposeError(f"create_branch_http_{br.status_code}")
 
-    pr_resp = client.post(
-        f"https://api.github.com/repos/{repo_slug}/pulls",
-        headers=headers,
-        json={"title": title, "head": branch, "base": base_branch, "body": body},
-    )
-    if pr_resp.status_code not in (200, 201):
-        return None
-    pr = pr_resp.json()
-    return {"number": int(pr["number"]), "html_url": str(pr["html_url"])}
+        for rel_path, content in files.items():
+            b64 = base64.b64encode(content.encode("utf-8")).decode("ascii")
+            existing_sha = None
+            chk = client.get(
+                f"{api}/contents/{rel_path}", params={"ref": branch}, headers=headers
+            )
+            if chk.status_code == 200:
+                chk_body = chk.json()
+                if isinstance(chk_body, dict):
+                    existing_sha = chk_body.get("sha")
+            payload: dict[str, Any] = {
+                "message": f"feat(library): propose {slug}",
+                "content": b64,
+                "branch": branch,
+            }
+            if existing_sha:
+                payload["sha"] = existing_sha
+            put_r = client.put(f"{api}/contents/{rel_path}", headers=headers, json=payload)
+            if put_r.status_code not in (200, 201):
+                raise GitHubProposeError(f"put_contents_http_{put_r.status_code}")
+
+        pr_resp = client.post(
+            f"{api}/pulls",
+            headers=headers,
+            json={"title": title, "head": branch, "base": base_branch, "body": body},
+        )
+        if pr_resp.status_code == 422:
+            # A PR for this branch may already be open (re-run after a partial failure).
+            owner = repo_slug.split("/")[0]
+            existing = client.get(
+                f"{api}/pulls",
+                params={"head": f"{owner}:{branch}", "state": "open"},
+                headers=headers,
+            )
+            if existing.status_code == 200 and existing.json():
+                pr = existing.json()[0]
+                return {"number": int(pr["number"]), "html_url": str(pr["html_url"])}
+        if pr_resp.status_code not in (200, 201):
+            raise GitHubProposeError(f"create_pr_http_{pr_resp.status_code}")
+        pr = pr_resp.json()
+        number = int(pr["number"])
+        if labels:
+            # Best effort: the Telegram worker refuses 1-tap merges on `risk:medium|high`.
+            # A labeling failure must not lose an otherwise-opened PR.
+            try:
+                client.post(
+                    f"{api}/issues/{number}/labels", headers=headers, json={"labels": labels}
+                )
+            except httpx.HTTPError:
+                pass
+        return {"number": number, "html_url": str(pr["html_url"])}
+    except httpx.HTTPError as exc:
+        raise GitHubProposeError(f"http_error:{type(exc).__name__}") from exc
+    except (KeyError, TypeError, ValueError) as exc:
+        raise GitHubProposeError(f"bad_response:{type(exc).__name__}") from exc
 
 
 def send_telegram_pr_alert(
@@ -307,7 +377,13 @@ def run_propose(
 
     candidates = db.list_items_by_status("vetted_pass", limit=20)
     if not candidates:
-        return {"proposed": 0, "runner_ups": 0, "prs": [], "remaining_daily_cap": remaining}
+        return {
+            "proposed": 0,
+            "runner_ups": 0,
+            "prs": [],
+            "failed": [],
+            "remaining_daily_cap": remaining,
+        }
 
     repo_slug = (os.environ.get("SCOUT_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
     own_client = client is None
@@ -315,32 +391,41 @@ def run_propose(
     opened: list[dict[str, Any]] = []
     runner_ups: list[str] = []
 
+    max_attempts = int(cfg.rubric.get("proposals", {}).get("max_pr_attempts", 3))
+    used_slugs: set[str] = set()
+    failed: list[dict[str, Any]] = []
+
+    def is_taken(slug: str) -> bool:
+        if slug in used_slugs:
+            return True
+        lib = cfg.library_dir
+        return (
+            (lib / "skills" / slug).exists()
+            or (lib / "mcp" / f"{slug}.md").exists()
+            or (lib / "tools" / f"{slug}.md").exists()
+        )
+
+    pr_ready = github_pr_ready(repo_slug)
+
     try:
-        for idx, item in enumerate(candidates):
-            if idx >= remaining:
+        for item in candidates:
+            if len(opened) >= remaining:
                 runner_ups.append(item["title"])
                 continue
-            slug, files = build_library_files(item, router)
+            slug, files = build_library_files(item, router, is_taken=is_taken)
+            used_slugs.add(slug)
             body = format_pr_body(item, slug, files)
             kind_val = item.get("kind", "item")
             risk_val = item.get("risk", "low")
             pr_title = f"feat(scout): add {kind_val} `{slug}` [{risk_val} risk]"
 
             if dry_run:
-                # Write files locally only in dry-run preview dict (no disk mutation)
+                # Preview only: no disk mutation, no GitHub calls.
                 opened.append({"slug": slug, "dry_run": True, "files": list(files.keys())})
                 continue
 
-            pr_info = open_github_pr(
-                repo_slug=repo_slug,
-                slug=slug,
-                title=pr_title,
-                body=body,
-                files=files,
-                client=cli,
-            )
-            if pr_info is None:
-                # Fallback: write directly to local library staging if no GitHub token
+            if not pr_ready:
+                # No GitHub token/repo (local use): stage files into the local library.
                 for rel, content in files.items():
                     dest = cfg.repo_root / rel
                     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -348,20 +433,50 @@ def run_propose(
                 db.update_item(item["id"], status="staged_local")
                 db.record_decision(item["id"], "propose", "staged_local", reason=slug)
                 opened.append({"slug": slug, "staged_local": True, "files": list(files.keys())})
-            else:
-                pr_num = pr_info["number"]
-                pr_url = pr_info["html_url"]
-                db.update_item(item["id"], status="pr_opened", pr_number=pr_num)
-                db.record_decision(item["id"], "propose", "pr_opened", reason=f"PR #{pr_num}")
-                send_telegram_pr_alert(
-                    slug=slug, item=item, pr_number=pr_num, pr_url=pr_url, client=cli
+                continue
+
+            try:
+                pr_info = open_github_pr(
+                    repo_slug=repo_slug,
+                    slug=slug,
+                    title=pr_title,
+                    body=body,
+                    files=files,
+                    client=cli,
+                    branch=f"scout/{slug}-{str(item['id'])[:8]}",
+                    labels=[f"risk:{risk_val}"],
                 )
-                opened.append({"slug": slug, "pr_number": pr_num, "pr_url": pr_url})
+            except GitHubProposeError as exc:
+                # Keep the item `vetted_pass` so the next run retries it (up to a cap),
+                # instead of "staging" files onto an ephemeral CI runner and losing them.
+                meta = json.loads(item.get("metadata_json") or "{}")
+                attempts = int(meta.get("propose_attempts", 0)) + 1
+                gave_up = attempts >= max_attempts
+                db.update_item(
+                    item["id"],
+                    status="propose_failed" if gave_up else None,
+                    metadata_patch={"propose_attempts": attempts, "propose_error": str(exc)},
+                )
+                db.record_decision(item["id"], "propose", "pr_failed", reason=str(exc))
+                failed.append({"slug": slug, "error": str(exc), "gave_up": gave_up})
+                continue
+            if pr_info is None:
+                continue
+
+            pr_num = pr_info["number"]
+            pr_url = pr_info["html_url"]
+            db.update_item(item["id"], status="pr_opened", pr_number=pr_num)
+            db.record_decision(item["id"], "propose", "pr_opened", reason=f"PR #{pr_num}")
+            send_telegram_pr_alert(
+                slug=slug, item=item, pr_number=pr_num, pr_url=pr_url, client=cli
+            )
+            opened.append({"slug": slug, "pr_number": pr_num, "pr_url": pr_url})
 
         return {
             "proposed": len(opened),
             "runner_ups": len(runner_ups),
             "prs": opened,
+            "failed": failed,
             "remaining_daily_cap": max(0, remaining - len(opened)),
         }
     finally:

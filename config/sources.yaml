@@ -55,6 +55,10 @@ inbox:
   issue_label: "inbox"
   issue_title: "inbox"
   priority_boost: 3.0
+  # Only links posted by these GitHub author associations are trusted (public repos let
+  # anyone comment). The PC bridge posts with your own PAT, i.e. as OWNER.
+  trusted_associations: ["OWNER", "MEMBER", "COLLABORATOR"]
+  comment_lookback_days: 21
 
 # Optional X adapter (disabled by default; use PC-agent bridge -> inbox instead)
 x:

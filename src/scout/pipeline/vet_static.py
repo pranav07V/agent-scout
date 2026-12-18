@@ -28,7 +28,13 @@ _HIGH_RISK_RULES: list[tuple[re.Pattern[str], str]] = [
     ),
     (re.compile(r"(?:~|/home/\w+)[/\\]\.aws[/\\]credentials", re.I), "aws_credential_read"),
     (
-        re.compile(r"(?:cat|type|get-content|open\()\s*['\"]?[^\n]*\.env\b", re.I),
+        # Word-bounded reader verbs + a real `.env` path segment (not `process.env`,
+        # `.env.example`, or substrings such as "appli-cat-ion ... .env").
+        re.compile(
+            r"(?:\b(?:cat|type|get-content|gc|less|more|head|tail)\b|\bopen\()"
+            r"[^\n]{0,80}?(?<![\w.])\.env(?![\w.-])",
+            re.I,
+        ),
         "dotenv_credential_read",
     ),
     (
@@ -55,6 +61,15 @@ _HIGH_RISK_RULES: list[tuple[re.Pattern[str], str]] = [
     ),
     (re.compile(r"base64\s+(?:-d|--decode)\s*\|\s*(?:ba)?sh", re.I), "base64_pipe_shell"),
 ]
+
+_PIPE_TO_SHELL = "pipe_to_shell"
+
+
+def _is_readme(filename: str) -> bool:
+    """README.md / readme.rst / docs/README etc.: prose that commonly documents installers."""
+    base = filename.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return base == "readme" or base.startswith("readme.")
+
 
 _MEDIUM_RISK_RULES: list[tuple[re.Pattern[str], str]] = [
     (
@@ -160,7 +175,13 @@ def scan_files_static(
 
         for pat, label in _HIGH_RISK_RULES:
             if pat.search(content):
-                high_hits.append(f"{fname}:{label}")
+                if label == _PIPE_TO_SHELL and _is_readme(fname):
+                    # `curl ... | sh` prerequisite docs in a README are common and legitimate:
+                    # flag for human review (no 1-tap merge) instead of auto-blocking. In
+                    # SKILL.md or any script it stays HIGH.
+                    med_hits.append(f"{fname}:{_PIPE_TO_SHELL}_readme")
+                else:
+                    high_hits.append(f"{fname}:{label}")
         for pat, label in _MEDIUM_RISK_RULES:
             if pat.search(content):
                 med_hits.append(f"{fname}:{label}")

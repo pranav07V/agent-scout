@@ -14,9 +14,11 @@ Required env vars on your local PC:
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
@@ -33,6 +35,37 @@ _SKILL_TOOL_KEYWORDS = (
     "agent harness",
     "agentskills",
 )
+
+# Hosts whose links are personal context (your feed), never public resources.
+_BLOCKED_HOSTS = frozenset(("x.com", "twitter.com", "t.co", "localhost"))
+
+
+def _public_url(raw: str) -> str | None:
+    """Returns a scrubbed public http(s) URL, or None if it is private/unsupported.
+
+    Drops userinfo, query string and fragment (which may carry personal tokens or tracking),
+    and rejects X/Twitter links, localhost and private/loopback IP addresses.
+    """
+    try:
+        parts = urlsplit(raw.strip())
+        host = (parts.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not host:
+        return None
+    if host in _BLOCKED_HOSTS or any(host.endswith("." + b) for b in _BLOCKED_HOSTS):
+        return None
+    if host.endswith((".local", ".internal", ".lan")):
+        return None
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            return None
+    except ValueError:
+        pass
+    netloc = host if parts.port is None else f"{host}:{parts.port}"
+    return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
+
 
 _PRIVATE_FIELDS = frozenset(
     ("screenshot_path", "post_url", "author_handle", "local_path", "private_note", "cookie")
@@ -82,10 +115,9 @@ def scrub_for_public_scout(item: dict[str, Any], kind_hint: str) -> list[dict[st
     summary = re.sub(r"@\w+", "", str(item.get("summary") or "")).strip()[:280]
 
     scrubbed: list[dict[str, str]] = []
-    for u in urls[:3]:
-        if not u.startswith(("http://", "https://")):
-            continue
-        if any(dom in u.lower() for dom in ("x.com/", "twitter.com/", "localhost", "127.0.0.1")):
+    for raw_url in urls[:3]:
+        u = _public_url(raw_url)
+        if u is None:
             continue
         scrubbed.append(
             {
@@ -139,33 +171,53 @@ def forward_to_scout(
     own_client = client is None
     cli = client or httpx.Client(timeout=20.0)
     try:
-        if mode == "dispatch":
-            # GitHub repository_dispatch allows max 10 top-level properties in client_payload;
-            # nesting all candidates under a single "items" key stays well within that limit.
-            resp = cli.post(
-                f"https://api.github.com/repos/{repo}/dispatches",
-                headers=headers,
-                json={"event_type": "pc_signal", "client_payload": {"items": payload_items[:10]}},
-            )
-            ok_http = resp.status_code in (200, 201, 204)
-        else:
-            lines = [
-                f"- {it['url']} — **{it['title']}** ({it['kind_hint']}): {it['summary']}"
-                for it in payload_items
-            ]
-            body = "### PC Agent Signal\n" + "\n".join(lines)
-            resp = cli.post(
-                f"https://api.github.com/repos/{repo}/issues/{inbox_issue_number}/comments",
-                headers=headers,
-                json={"body": body},
-            )
-            ok_http = resp.status_code in (200, 201)
+        return _send(cli, mode, repo, headers, payload_items, inbox_issue_number, skipped)
+    except httpx.HTTPError as exc:
         return {
-            "forwarded": len(payload_items) if ok_http else 0,
+            "forwarded": 0,
             "skipped": skipped,
-            "status": "ok" if ok_http else f"http_{resp.status_code}",
+            "status": f"http_error:{type(exc).__name__}",
             "mode": mode,
         }
     finally:
         if own_client:
             cli.close()
+
+
+def _send(
+    cli: httpx.Client,
+    mode: str,
+    repo: str,
+    headers: dict[str, str],
+    payload_items: list[dict[str, str]],
+    inbox_issue_number: int,
+    skipped: int,
+) -> dict[str, Any]:
+    sent = payload_items[:10] if mode == "dispatch" else payload_items
+    if mode == "dispatch":
+        # GitHub repository_dispatch allows max 10 top-level properties in client_payload;
+        # nesting all candidates under a single "items" key stays well within that limit.
+        resp = cli.post(
+            f"https://api.github.com/repos/{repo}/dispatches",
+            headers=headers,
+            json={"event_type": "pc_signal", "client_payload": {"items": sent}},
+        )
+        ok_http = resp.status_code in (200, 201, 204)
+    else:
+        lines = [
+            f"- {it['url']} — **{it['title']}** ({it['kind_hint']}): {it['summary']}"
+            for it in payload_items
+        ]
+        body = "### PC Agent Signal\n" + "\n".join(lines)
+        resp = cli.post(
+            f"https://api.github.com/repos/{repo}/issues/{inbox_issue_number}/comments",
+            headers=headers,
+            json={"body": body},
+        )
+        ok_http = resp.status_code in (200, 201)
+    return {
+        "forwarded": len(sent) if ok_http else 0,
+        "skipped": skipped,
+        "status": "ok" if ok_http else f"http_{resp.status_code}",
+        "mode": mode,
+    }

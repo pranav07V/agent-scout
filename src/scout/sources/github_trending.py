@@ -25,6 +25,7 @@ def fetch_github_trending(
         resp = client.get(url, headers={"User-Agent": "agent-scout/0.1"})
         if resp.status_code != 200:
             continue
+        per_url = 0
         for slug in _H2_REPO_RE.findall(resp.text):
             if slug in seen or "/" not in slug:
                 continue
@@ -44,6 +45,7 @@ def fetch_github_trending(
                     },
                 )
             )
-            if len(out) >= limit:
+            per_url += 1
+            if per_url >= limit:
                 break
     return out

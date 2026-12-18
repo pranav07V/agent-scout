@@ -9,19 +9,30 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-_TRACKING_RE = re.compile(r"[?&](utm_[^=]+|ref|ref_src|s|t|si|fbclid|gclid)=[^&]*", re.I)
+_TRACKING_PARAMS = frozenset(("ref", "ref_src", "s", "t", "si", "fbclid", "gclid"))
+
+
+def _is_tracking_param(name: str) -> bool:
+    low = name.lower()
+    return low.startswith("utm_") or low in _TRACKING_PARAMS
 
 
 def canonicalize_url(url: str) -> str:
     raw = (url or "").strip()
     if not raw:
         return ""
-    raw = _TRACKING_RE.sub("", raw)
-    raw = raw.split("#", 1)[0].rstrip("/?&")
+    parts = urlsplit(raw)
+    kept = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if not _is_tracking_param(k)
+    ]
+    raw = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(kept), "")).rstrip("/?&")
     raw = re.sub(r"^https?://(www\.)?github\.com/", "https://github.com/", raw, flags=re.I)
     raw = re.sub(r"\.git$", "", raw, flags=re.I)
-    return raw
+    return raw.rstrip("/")
 
 
 def make_item_id(url: str) -> str:
