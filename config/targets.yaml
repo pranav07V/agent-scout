@@ -1,0 +1,17 @@
+# Local skill sync targets (verified Dec 2026 paths)
+# Run `scout sync` (dry-run by default) or `scout sync --apply` on your local machine.
+# On Windows 11, Scout creates NTFS Directory Junctions (no Admin/Dev Mode needed).
+# On Linux/macOS, Scout creates POSIX symlinks.
+targets:
+  antigravity:
+    path: "~/.gemini/config/skills"
+    enabled: true
+    notes: "Official global scope for both Antigravity App and Antigravity CLI"
+  agents_shared:
+    path: "~/.agents/skills"
+    enabled: true
+    notes: "Cross-agent standard read by Codex CLI, Gemini CLI, and Antigravity"
+  claude_code:
+    path: "~/.claude/skills"
+    enabled: true
+    notes: "Global skills directory for Claude Code"

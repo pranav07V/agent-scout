@@ -1,0 +1,80 @@
+# Scoring, budgets, PR caps, and library hygiene rules
+
+triage:
+  min_relevance: 6.5
+  min_novelty: 5.0
+  batch_size: 6
+  max_readme_chars: 2800
+  max_lessons_injected: 5
+
+# Heuristic pre-filter (runs before any LLM call, $0)
+heuristics:
+  min_stars_search: 5
+  max_megarepo_stars_without_skill: 40000
+  block_archived: true
+  block_forks: true
+  allowed_licenses: []  # empty = allow any, warn if missing
+
+proposals:
+  max_prs_per_day: 3
+  digest_issue_title: "scout-digest"
+  open_digest_for_runner_ups: true
+
+hygiene:
+  max_active_skills: 30
+  retire_after_unused_days: 30
+  retire_after_rejections: 2
+
+source_weights:
+  inbox: 1.50
+  pc_signal: 1.45
+  github_search: 1.10
+  directories: 1.05
+  bluesky: 1.00
+  hn: 1.00
+  github_releases: 1.00
+  doc_watcher: 0.95
+  github_trending: 0.85
+
+# Provider chains (ordered by priority; removing a key silently skips that provider)
+llm:
+  default_cooldown_seconds: 90
+  quota_cooldown_seconds: 3600
+  tiers:
+    triage:
+      - provider: "gemini"
+        model: "gemini-3.6-flash"
+        daily_request_cap: 150
+      - provider: "gemini"
+        model: "gemini-3.5-flash-lite"
+        daily_request_cap: 200
+      - provider: "groq"
+        model: "openai/gpt-oss-20b"
+        daily_request_cap: 85
+      - provider: "groq"
+        model: "qwen/qwen3.8-27b"
+        daily_request_cap: 85
+      - provider: "openrouter"
+        model: "google/gemma-3-27b-it:free"
+        daily_request_cap: 40
+    reasoning:
+      - provider: "gemini"
+        model: "gemini-4-hydrogen"
+        daily_request_cap: 60
+      - provider: "gemini"
+        model: "gemini-3.8-flash"
+        daily_request_cap: 100
+      - provider: "groq"
+        model: "openai/gpt-oss-120b"
+        daily_request_cap: 85
+      - provider: "openrouter"
+        model: "meta-llama/llama-3.3-70b-instruct:free"
+        daily_request_cap: 40
+    prompt_guard:
+      - provider: "groq_prompt_guard"
+        model: "meta-llama/llama-prompt-guard-2-86m"
+        daily_request_cap: 90
+    local:
+      - provider: "ollama"
+        model: "qwen2.5:14b"
+        daily_request_cap: 500

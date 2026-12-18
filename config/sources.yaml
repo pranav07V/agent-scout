@@ -1,0 +1,61 @@
+# Agent Scout Discovery Sources (all $0 / public APIs)
+max_candidates_per_source: 15
+max_enrich_per_run: 20
+
+# High-signal queries specifically targeting agent skills, SKILL.md packages, and MCP servers
+github_queries:
+  - "topic:agent-skills pushed:>2026-01-01"
+  - "topic:claude-code-skills OR topic:claude-skills pushed:>2026-01-01"
+  - "\"SKILL.md\" (claude-code OR antigravity OR codex) pushed:>2026-01-01"
+  - "topic:mcp-server (python OR typescript) stars:15..5000 pushed:>2026-06-01"
+
+github_trending_urls:
+  - "https://github.com/trending/python?since=weekly"
+  - "https://github.com/trending/typescript?since=weekly"
+
+# Atom release feeds for key agent ecosystems ($0, no API key)
+github_release_repos:
+  - "anthropics/claude-code"
+  - "vercel-labs/skills"
+  - "modelcontextprotocol/servers"
+  - "pydantic/pydantic-ai"
+
+# Hacker News Algolia API ($0, no API key)
+hn_queries:
+  - "Show HN claude code skill"
+  - "Show HN agent skills"
+  - "Show HN MCP server"
+  - "Show HN AI agent tool"
+
+# Bluesky public AT Protocol search ($0, no key, single page limit=50 without cursor)
+bluesky_queries:
+  - "SKILL.md"
+  - "claude code skill"
+  - "antigravity skill"
+  - "MCP server github"
+
+# Curated skill directories / awesome lists (raw markdown fetched & re-vetted)
+directories:
+  - name: "skills-sh-ecosystem"
+    url: "https://raw.githubusercontent.com/vercel-labs/skills/main/README.md"
+    kind_hint: "skill"
+
+# Official docs/changelogs watched via SHA-256 (ported from skill_forge)
+doc_urls:
+  - name: "Google Antigravity Skills Docs"
+    url: "https://antigravity.google/docs/skills/"
+  - name: "Claude Code Docs"
+    url: "https://docs.anthropic.com/en/docs/claude-code"
+  - name: "Gemini API Changelog"
+    url: "https://ai.google.dev/gemini-api/docs/changelog"
+
+# Human & PC-Agent Inbox (GitHub Issue titled "inbox" or labeled "inbox")
+inbox:
+  enabled: true
+  issue_label: "inbox"
+  issue_title: "inbox"
+  priority_boost: 3.0
+
+# Optional X adapter (disabled by default; use PC-agent bridge -> inbox instead)
+x:
+  enabled: false

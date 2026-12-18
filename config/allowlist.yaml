@@ -1,0 +1,23 @@
+# Trust tiers for security vetting
+trusted_orgs:
+  - "anthropics"
+  - "openai"
+  - "google"
+  - "google-gemini"
+  - "modelcontextprotocol"
+  - "vercel-labs"
+  - "pydantic"
+  - "microsoft"
+  - "huggingface"
+
+scrutiny:
+  new_repo_days: 30
+  suspicious_star_spike_per_day: 250
+  protected_names:
+    - "claude-code"
+    - "anthropic"
+    - "antigravity"
+    - "codex"
+    - "openai"
+    - "gemini"
+    - "mcp"

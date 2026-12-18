@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-scout"
+version = "0.1.0"
+description = "$0 self-improving agent skill, MCP, and tool-card curation bot"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.23.0",
+    "pydantic>=2.7.0",
+    "pyyaml>=6.0",
+    "typer>=0.12.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+scout = "scout.cli:main"
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests", "bridge"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
