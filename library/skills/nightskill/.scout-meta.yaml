@@ -1,0 +1,9 @@
+slug: nightskill
+kind: skill
+bot_written: false
+source_url: https://github.com/melih-unsal/nightskill
+source_path: outputs/abiword/skills/abiword-toggle-bold/SKILL.md
+commit_sha: f04121cc50d634b6d2087c9cf92138275cdf5017
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-18T12:17:29.701222+00:00'
