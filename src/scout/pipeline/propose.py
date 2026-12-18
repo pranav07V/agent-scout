@@ -1,4 +1,4 @@
-"""Curation-first library writer, GitHub PR proposer (with daily cap), and Telegram hybrid alerts."""
+"""Curation-first library writer, GitHub PR proposer (daily cap), and Telegram hybrid alerts."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import json
 import os
 import re
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -37,7 +36,7 @@ def build_library_files(
     Produces relative library files to commit for a vetted_pass item.
 
     Curation-first:
-    - If a repo ships human-written SKILL.md, copy it verbatim and pin commit_sha in .scout-meta.yaml.
+    - If a repo ships human-written SKILL.md, copy it verbatim and pin commit_sha in metadata.
     - If MCP server, write a manual install reference card (never auto-installed).
     - If tool website / non-skill utility, generate a short `bot_written: true` Tool Card.
     """
@@ -118,7 +117,10 @@ def build_library_files(
     )
     if draft is not None:
         slug = slugify(draft.slug or slug)
-        bullets = "\n".join(f"- {b}" for b in draft.when_to_use) or "- Use when matching task arises."
+        bullets = (
+            "\n".join(f"- {b}" for b in draft.when_to_use)
+            or "- Use when matching task arises."
+        )
         card = (
             "---\n"
             f"name: {slug}\n"
@@ -162,7 +164,8 @@ def format_pr_body(item: dict[str, Any], slug: str, files: dict[str, str]) -> st
         f"- **Kind:** `{item.get('kind', 'repo')}`\n"
         f"- **Source:** `{item.get('source', 'unknown')}` — {item['url']}\n"
         f"- **Score:** `{item.get('score', 0.0)}` / 10\n"
-        f"- **Security Risk:** `{item.get('risk', 'unknown')}` (trust tier: `{meta.get('trust_tier', 'standard')}`)\n"
+        f"- **Security Risk:** `{item.get('risk', 'unknown')}` "
+        f"(trust tier: `{meta.get('trust_tier', 'standard')}`)\n"
         f"- **Pinned Commit SHA:** `{item.get('commit_sha') or 'N/A'}`\n\n"
         f"### Summary\n{item.get('summary') or ''}\n\n"
         f"### Why Recommended\n{meta.get('triage_why') or 'Passed triage threshold.'}\n\n"
@@ -266,7 +269,9 @@ def send_telegram_pr_alert(
     )
     row: list[dict[str, Any]] = []
     if risk == "low":
-        row.append({"text": f"✅ Merge PR #{pr_number}", "callback_data": f"scout_merge:{pr_number}"})
+        row.append(
+            {"text": f"✅ Merge PR #{pr_number}", "callback_data": f"scout_merge:{pr_number}"}
+        )
     row.append({"text": "🔍 View Diff", "url": pr_url})
     row.append({"text": f"🗑️ Close #{pr_number}", "callback_data": f"scout_close:{pr_number}"})
 
@@ -317,7 +322,9 @@ def run_propose(
                 continue
             slug, files = build_library_files(item, router)
             body = format_pr_body(item, slug, files)
-            pr_title = f"feat(scout): add {item.get('kind', 'item')} `{slug}` [{item.get('risk', 'low')} risk]"
+            kind_val = item.get("kind", "item")
+            risk_val = item.get("risk", "low")
+            pr_title = f"feat(scout): add {kind_val} `{slug}` [{risk_val} risk]"
 
             if dry_run:
                 # Write files locally only in dry-run preview dict (no disk mutation)

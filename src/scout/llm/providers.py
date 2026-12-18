@@ -1,4 +1,4 @@
-"""Low-level HTTP adapters for Gemini, OpenAI-compatible (Groq/OpenRouter/Ollama), and Prompt Guard."""
+"""HTTP adapters for Gemini, OpenAI-compatible providers (Groq/OpenRouter/Ollama), & Guard."""
 
 from __future__ import annotations
 
@@ -97,7 +97,10 @@ def call_provider(
             client=client,
             timeout=timeout,
             json_mode=True,
-            extra_headers={"HTTP-Referer": "https://github.com/agent-scout", "X-Title": "agent-scout"},
+            extra_headers={
+                "HTTP-Referer": "https://github.com/agent-scout",
+                "X-Title": "agent-scout",
+            },
         )
     if provider == "ollama":
         base_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")

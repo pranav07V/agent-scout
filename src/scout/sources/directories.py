@@ -42,7 +42,11 @@ def fetch_directories(
                     source="directories",
                     kind_hint=kind_hint,
                     signals={"directory_listed": 1.0},
-                    metadata={"full_name": slug, "owner": slug.split("/")[0], "default_branch": "main"},
+                    metadata={
+                        "full_name": slug,
+                        "owner": slug.split("/")[0],
+                        "default_branch": "main",
+                    },
                 )
             )
             count += 1

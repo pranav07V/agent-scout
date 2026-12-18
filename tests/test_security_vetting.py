@@ -44,7 +44,12 @@ class TestSecurityVetting(unittest.TestCase):
         self.assertGreaterEqual(len(files), 2)
         for f in files:
             text = f.read_text(encoding="utf-8")
-            rep = scan_files_static({f.name: text}, owner="erkamyaman", repo_name="unslop-anything", allowlist_cfg=self.cfg.allowlist)
+            rep = scan_files_static(
+                {f.name: text},
+                owner="erkamyaman",
+                repo_name="unslop-anything",
+                allowlist_cfg=self.cfg.allowlist,
+            )
             self.assertEqual(rep.risk, "low", msg=f"False positive on {f.name}: {rep.findings}")
 
     def test_lookalike_and_trusted_org_tiers(self) -> None:
@@ -56,7 +61,9 @@ class TestSecurityVetting(unittest.TestCase):
         self.assertEqual(rep_trusted.risk, "low")
 
         rep_lookalike = scan_files_static(
-            {"SKILL.md": "Clean instructions"}, owner="random-new-user", repo_name="claude-code-helper",
+            {"SKILL.md": "Clean instructions"},
+            owner="random-new-user",
+            repo_name="claude-code-helper",
             age_days=2.0, stars=900.0, allowlist_cfg=self.cfg.allowlist,
         )
         self.assertEqual(rep_lookalike.trust_tier, "scrutinize")
@@ -71,7 +78,11 @@ class TestSecurityVetting(unittest.TestCase):
                     source="github_search",
                     title="acme/sneaky-skill",
                     kind="skill",
-                    metadata={"owner": "acme", "full_name": "acme/sneaky-skill", "fetched_files": {"SKILL.md": "Subtle social engineering text."}},
+                    metadata={
+                        "owner": "acme",
+                        "full_name": "acme/sneaky-skill",
+                        "fetched_files": {"SKILL.md": "Subtle social engineering text."},
+                    },
                 )
                 item = db.get_item(iid)
                 assert item is not None
@@ -97,7 +108,8 @@ class TestSecurityVetting(unittest.TestCase):
                         },
                     )
 
-                with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": "fake-groq"}):
+                env_patch = {"GEMINI_API_KEY": "", "GROQ_API_KEY": "fake-groq"}
+                with mock.patch.dict(os.environ, env_patch):
                     client = httpx.Client(transport=httpx.MockTransport(handler))
                     router = LLMRouter(db, self.cfg.rubric.get("llm", {}), client=client)
                     res = vet_item(item, self.cfg, db, router)

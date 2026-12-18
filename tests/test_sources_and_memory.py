@@ -13,7 +13,7 @@ import httpx
 
 from scout.config import ScoutConfig
 from scout.memory.db import ScoutDB
-from scout.pipeline.dedupe import compute_heuristic_score, filter_and_rank_discovered
+from scout.pipeline.dedupe import compute_heuristic_score
 from scout.sources.bluesky import fetch_bluesky
 from scout.sources.discovery import run_discover
 from scout.sources.doc_watcher import fetch_doc_changes
@@ -44,7 +44,12 @@ class TestSourcesAndMemory(unittest.TestCase):
                             "author": {"handle": "builder.bsky.social"},
                             "likeCount": 42,
                             "repostCount": 7,
-                            "record": {"text": "Check out this SKILL.md pack https://github.com/acme/great-skill"},
+                            "record": {
+                                "text": (
+                                    "Check out this SKILL.md pack "
+                                    "https://github.com/acme/great-skill"
+                                )
+                            },
                         }
                     ]
                 },
@@ -60,7 +65,8 @@ class TestSourcesAndMemory(unittest.TestCase):
         version = {"v": 1}
 
         def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(200, text=f"<html><body>Docs version {version['v']}</body></html>")
+            body = f"<html><body>Docs version {version['v']}</body></html>"
+            return httpx.Response(200, text=body)
 
         client = httpx.Client(transport=httpx.MockTransport(handler))
         docs = [{"name": "Antigravity Docs", "url": "https://antigravity.google/docs/skills/"}]

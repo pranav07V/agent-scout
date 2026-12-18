@@ -45,7 +45,9 @@ def run_triage(
     if not candidates:
         return {"triaged": 0, "passed": 0, "dropped": 0, "needs_retry": 0}
 
-    lessons_block = "\n".join(f"- {l}" for l in lessons) if lessons else "- None yet."
+    lessons_block = (
+        "\n".join(f"- {lesson}" for lesson in lessons) if lessons else "- None yet."
+    )
     system_prompt = (
         "You are Agent Scout's triage evaluator. You evaluate candidate AI agent skills, MCP "
         "servers, and useful agent tool websites for a developer using Claude Code, Google "
@@ -55,7 +57,8 @@ def run_triage(
         f"Active judgment lessons:\n{lessons_block}\n\n"
         "Return strict JSON matching TriageBatchResult: "
         '{"results": [{"item_id": "...", "kind": "skill|mcp|tool_site|repo|skip", '
-        '"relevance": 0-10, "novelty": 0-10, "works_with": ["claude","codex","antigravity","general"], '
+        '"relevance": 0-10, "novelty": 0-10, '
+        '"works_with": ["claude","codex","antigravity","general"], '
         '"summary": "...", "why": "...", "red_flags": []}]}'
     )
 

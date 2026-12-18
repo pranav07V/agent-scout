@@ -25,7 +25,7 @@ def ingest_pr_feedback(
     *,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Reads merged/closed PRs for `pr_opened` items and records human verdicts & rejection labels."""
+    """Reads merged/closed PRs for `pr_opened` items and records verdicts & rejection labels."""
     repo_slug = (os.environ.get("SCOUT_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
     pending = db.list_items_by_status("pr_opened", limit=50)
     if not pending or not repo_slug:
@@ -141,7 +141,7 @@ def run_reflect(
         '"source_weight_adjustments": {"source": 1.1}, "rationale": "..."}'
     )
     user_prompt = (
-        f"Current lessons:\n" + "\n".join(f"- {l}" for l in current_lessons) + "\n\n"
+        "Current lessons:\n" + "\n".join(f"- {item}" for item in current_lessons) + "\n\n"
         f"Metrics (7d): {metrics}\n\n"
         f"Recent human verdicts:\n" + "\n".join(fb_lines)
     )
@@ -159,7 +159,8 @@ def run_reflect(
     if proposal is None:
         return {"status": "llm_unavailable", "metrics": metrics, "hygiene": hygiene}
 
-    updated_lessons = [l for l in current_lessons if l not in set(proposal.retire_lessons)]
+    retired = set(proposal.retire_lessons)
+    updated_lessons = [item for item in current_lessons if item not in retired]
     for nl in proposal.new_lessons:
         if nl not in updated_lessons:
             updated_lessons.append(nl)

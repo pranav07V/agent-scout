@@ -26,7 +26,7 @@ _SCRIPT_EXTS = (".sh", ".bash", ".ps1", ".bat", ".cmd", ".py", ".js", ".ts")
 
 
 def enrich_github_candidate(cand: Candidate, *, client: httpx.Client) -> Candidate:
-    """Safely fetches repo metadata, commit SHA, SKILL.md, README, and script text (never executes)."""
+    """Safely fetches repo metadata, commit SHA, SKILL.md, README, and scripts (no exec)."""
     slug = cand.metadata.get("full_name") or extract_github_slug(cand.url)
     if not slug:
         return cand
@@ -114,8 +114,14 @@ def run_discover(
     adapters: list[tuple[str, Any]] = [
         ("inbox", lambda: fetch_inbox(src.get("inbox", {}), client=cli)),
         ("github_search", lambda: fetch_github_search(src.get("github_queries", []), client=cli)),
-        ("github_trending", lambda: fetch_github_trending(src.get("github_trending_urls", []), client=cli)),
-        ("github_releases", lambda: fetch_github_releases(src.get("github_release_repos", []), client=cli)),
+        (
+            "github_trending",
+            lambda: fetch_github_trending(src.get("github_trending_urls", []), client=cli),
+        ),
+        (
+            "github_releases",
+            lambda: fetch_github_releases(src.get("github_release_repos", []), client=cli),
+        ),
         ("hn", lambda: fetch_hn(src.get("hn_queries", []), client=cli)),
         ("bluesky", lambda: fetch_bluesky(src.get("bluesky_queries", []), client=cli)),
         ("directories", lambda: fetch_directories(src.get("directories", []), client=cli)),

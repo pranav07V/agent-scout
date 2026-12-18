@@ -61,7 +61,9 @@ def fetch_inbox(
     out: list[Candidate] = []
     out.extend(parse_dispatch_payload(os.environ.get("SCOUT_DISPATCH_PAYLOAD", "")))
 
-    repo = (repo_slug or os.environ.get("SCOUT_REPO") or os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    repo = (
+        repo_slug or os.environ.get("SCOUT_REPO") or os.environ.get("GITHUB_REPOSITORY") or ""
+    ).strip()
     if not repo or "/" not in repo:
         return out
 

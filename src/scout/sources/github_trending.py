@@ -37,7 +37,11 @@ def fetch_github_trending(
                     source="github_trending",
                     kind_hint="repo",
                     signals={"trending": 1.0},
-                    metadata={"full_name": slug, "owner": slug.split("/")[0], "default_branch": "main"},
+                    metadata={
+                        "full_name": slug,
+                        "owner": slug.split("/")[0],
+                        "default_branch": "main",
+                    },
                 )
             )
             if len(out) >= limit:

@@ -163,7 +163,7 @@ class LLMRouter:
         return None, ""
 
     def classify_prompt_injection_guard(self, text: str) -> tuple[bool | None, str]:
-        """Calls Groq's free Prompt Guard 2 classifier if configured. Returns (is_injection, label)."""
+        """Calls Groq Prompt Guard 2 if configured. Returns (is_injection, label)."""
         entries = self._entries_for_tier("prompt_guard")
         for entry in entries:
             provider = str(entry.get("provider", ""))
@@ -205,7 +205,11 @@ class LLMRouter:
                 latency_ms=latency_ms,
             )
             verdict_text = res.text.strip().upper()
-            flagged = "INJECTION" in verdict_text or "JAILBREAK" in verdict_text or verdict_text == "1"
+            flagged = (
+                "INJECTION" in verdict_text
+                or "JAILBREAK" in verdict_text
+                or verdict_text == "1"
+            )
             return flagged, f"{provider}:{model}:{verdict_text[:32]}"
         return None, "unavailable"
 

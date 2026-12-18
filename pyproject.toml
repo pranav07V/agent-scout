@@ -37,6 +37,7 @@ testpaths = ["tests"]
 target-version = "py311"
 line-length = 100
 src = ["src", "tests", "bridge"]
+extend-exclude = ["tests/fixtures"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

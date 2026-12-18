@@ -23,6 +23,6 @@ def write_lessons_md(path: Path, lessons: list[str]) -> None:
         "These active lessons are injected into the triage prompt and updated via weekly "
         "`reflect` PRs.\n\n"
     )
-    deduped = list(dict.fromkeys(l.strip() for l in lessons if l.strip()))
-    body = "\n".join(f"- {l}" for l in deduped) + "\n"
+    deduped = list(dict.fromkeys(item.strip() for item in lessons if item.strip()))
+    body = "\n".join(f"- {item}" for item in deduped) + "\n"
     path.write_text(header + body, encoding="utf-8")

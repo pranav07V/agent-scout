@@ -1,4 +1,4 @@
-"""Tests for curation-first propose, Telegram risk gating, Windows/POSIX sync, reflect, and PC bridge."""
+"""Tests for propose, Telegram risk gating, Windows/POSIX sync, reflect, and PC bridge."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import httpx
 from scout.config import ScoutConfig
 from scout.llm.router import LLMRouter
 from scout.memory.db import ScoutDB
-from scout.memory.reflect import enforce_library_hygiene, run_reflect
+from scout.memory.reflect import run_reflect
 from scout.pipeline.propose import build_library_files, send_telegram_pr_alert
 from scout.sync.symlink import sync_skills
 from scout.sync.targets import SyncTarget
@@ -65,7 +65,8 @@ class TestProposeSyncReflectBridge(unittest.TestCase):
             self.assertEqual(slug, "unslop-anything")
             self.assertIn("library/skills/unslop-anything/SKILL.md", files)
             self.assertIn("library/skills/unslop-anything/.scout-meta.yaml", files)
-            self.assertIn("bot_written: false", files["library/skills/unslop-anything/.scout-meta.yaml"])
+            meta_txt = files["library/skills/unslop-anything/.scout-meta.yaml"]
+            self.assertIn("bot_written: false", meta_txt)
             self.assertIn("abc123def456", files["library/skills/unslop-anything/.scout-meta.yaml"])
         finally:
             router.close()
@@ -130,8 +131,12 @@ class TestProposeSyncReflectBridge(unittest.TestCase):
 
     def test_reflect_updates_lessons_and_rubric(self) -> None:
         (self.root / "config").mkdir(parents=True, exist_ok=True)
-        (self.root / "config" / "rubric.yaml").write_text("source_weights:\n  hn: 1.0\n", encoding="utf-8")
-        iid, _ = self.db.upsert_item(url="https://github.com/a/b", source="hn", title="a/b", kind="skill")
+        (self.root / "config" / "rubric.yaml").write_text(
+            "source_weights:\n  hn: 1.0\n", encoding="utf-8"
+        )
+        iid, _ = self.db.upsert_item(
+            url="https://github.com/a/b", source="hn", title="a/b", kind="skill"
+        )
         self.db.record_feedback(iid, "merged", pr_number=1)
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -143,7 +148,9 @@ class TestProposeSyncReflectBridge(unittest.TestCase):
                             "message": {
                                 "content": json.dumps(
                                     {
-                                        "new_lessons": ["HN Show HN skill repos have high approval."],
+                                        "new_lessons": [
+                                            "HN Show HN skill repos have high approval."
+                                        ],
                                         "retire_lessons": [],
                                         "source_weight_adjustments": {"hn": 1.25},
                                         "rationale": "100% merge rate from HN this week.",

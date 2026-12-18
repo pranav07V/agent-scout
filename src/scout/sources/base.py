@@ -29,7 +29,8 @@ def extract_github_slug(url: str) -> str | None:
     if slug.endswith(".git"):
         slug = slug[:-4]
     parts = slug.split("/")
-    if len(parts) != 2 or parts[0].lower() in ("topics", "trending", "search", "explore", "settings"):
+    reserved = ("topics", "trending", "search", "explore", "settings")
+    if len(parts) != 2 or parts[0].lower() in reserved:
         return None
     return slug
 

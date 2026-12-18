@@ -60,7 +60,12 @@ def should_forward_to_scout(item: dict[str, Any]) -> tuple[bool, str]:
     keyword_hit = any(kw in blob for kw in _SKILL_TOOL_KEYWORDS)
 
     if category in ("agent_workflow", "tool_demo", "ai_website") and (has_github or keyword_hit):
-        kind = "mcp" if "mcp" in blob else ("skill" if "skill" in blob else ("repo" if has_github else "tool_site"))
+        if "mcp" in blob:
+            kind = "mcp"
+        elif "skill" in blob:
+            kind = "skill"
+        else:
+            kind = "repo" if has_github else "tool_site"
         return True, kind
     if has_github and keyword_hit:
         return True, "skill" if "skill" in blob else "repo"
@@ -144,7 +149,10 @@ def forward_to_scout(
             )
             ok_http = resp.status_code in (200, 201, 204)
         else:
-            lines = [f"- {it['url']} — **{it['title']}** ({it['kind_hint']}): {it['summary']}" for it in payload_items]
+            lines = [
+                f"- {it['url']} — **{it['title']}** ({it['kind_hint']}): {it['summary']}"
+                for it in payload_items
+            ]
             body = "### PC Agent Signal\n" + "\n".join(lines)
             resp = cli.post(
                 f"https://api.github.com/repos/{repo}/issues/{inbox_issue_number}/comments",

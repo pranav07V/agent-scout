@@ -1,4 +1,4 @@
-"""Offline unit tests for LLMRouter: failover, 429 cooldown, schema retry, cache, budgets, doctor."""
+"""Offline unit tests for LLMRouter: failover, cooldown, schema retry, cache, budgets, doctor."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from unittest import mock
 import httpx
 
 from scout.cli import cmd_doctor
-from scout.config import ScoutConfig
 from scout.llm.router import LLMRouter
 from scout.llm.schemas import InjectionVerdict
 from scout.memory.db import ScoutDB
@@ -26,7 +25,11 @@ def _make_llm_cfg() -> dict:
             "reasoning": [
                 {"provider": "gemini", "model": "gemini-4-hydrogen", "daily_request_cap": 2},
                 {"provider": "groq", "model": "openai/gpt-oss-120b", "daily_request_cap": 5},
-                {"provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct:free", "daily_request_cap": 5},
+                {
+                    "provider": "openrouter",
+                    "model": "meta-llama/llama-3.3-70b-instruct:free",
+                    "daily_request_cap": 5,
+                },
             ]
         },
     }
@@ -130,7 +133,8 @@ class TestLLMRouter(unittest.TestCase):
             )
 
         with mock.patch.dict(
-            os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": "fake-groq", "OPENROUTER_API_KEY": ""}
+            os.environ,
+            {"GEMINI_API_KEY": "", "GROQ_API_KEY": "fake-groq", "OPENROUTER_API_KEY": ""},
         ):
             client = httpx.Client(transport=httpx.MockTransport(handler))
             router = LLMRouter(self.db, _make_llm_cfg(), client=client)
@@ -151,7 +155,8 @@ class TestLLMRouter(unittest.TestCase):
             return httpx.Response(200, json={"choices": [{"message": {"content": "{broken"}}]})
 
         with mock.patch.dict(
-            os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": "fake-groq", "OPENROUTER_API_KEY": ""}
+            os.environ,
+            {"GEMINI_API_KEY": "", "GROQ_API_KEY": "fake-groq", "OPENROUTER_API_KEY": ""},
         ):
             client = httpx.Client(transport=httpx.MockTransport(handler))
             router = LLMRouter(self.db, _make_llm_cfg(), client=client)
@@ -169,7 +174,12 @@ class TestLLMRouter(unittest.TestCase):
         repo_root = Path(__file__).resolve().parent.parent
         with mock.patch.dict(
             os.environ,
-            {"GEMINI_API_KEY": "fake-gem", "GROQ_API_KEY": "", "OPENROUTER_API_KEY": "", "OLLAMA_BASE_URL": ""},
+            {
+                "GEMINI_API_KEY": "fake-gem",
+                "GROQ_API_KEY": "",
+                "OPENROUTER_API_KEY": "",
+                "OLLAMA_BASE_URL": "",
+            },
         ):
             out = cmd_doctor(str(repo_root))
             self.assertTrue(out["ready"])

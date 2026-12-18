@@ -118,7 +118,18 @@ def cmd_metrics(repo_dir: str = ".", days: int = 7) -> dict[str, Any]:
 def _run_argparse(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="scout", description="Agent Scout CLI")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("doctor", "discover", "triage", "vet", "propose", "run", "sync", "reflect", "metrics", "feedback"):
+    for name in (
+        "doctor",
+        "discover",
+        "triage",
+        "vet",
+        "propose",
+        "run",
+        "sync",
+        "reflect",
+        "metrics",
+        "feedback",
+    ):
         p = sub.add_parser(name)
         p.add_argument("--repo-dir", default=".")
         if name in ("propose", "run"):

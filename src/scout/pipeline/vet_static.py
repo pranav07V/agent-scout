@@ -8,27 +8,78 @@ from typing import Any
 
 _HIGH_RISK_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?:curl|wget)\s+[^|\n]+\|\s*(?:ba|z|da)?sh\b", re.I), "pipe_to_shell"),
-    (re.compile(r"powershell(?:\.exe)?\s+[^\n]*-(?:enc|encodedcommand)\b", re.I), "encoded_powershell"),
+    (
+        re.compile(r"powershell(?:\.exe)?\s+[^\n]*-(?:enc|encodedcommand)\b", re.I),
+        "encoded_powershell",
+    ),
     (re.compile(r"\b(?:iex|invoke-expression)\s*\(", re.I), "powershell_iex"),
     (re.compile(r"/dev/tcp/[0-9a-zA-Z._-]+/\d+"), "bash_reverse_shell"),
-    (re.compile(r"\b(?:nc|ncat|netcat)\s+[^\n]*-e\s+/(?:bin/)?(?:ba)?sh", re.I), "netcat_reverse_shell"),
+    (
+        re.compile(r"\b(?:nc|ncat|netcat)\s+[^\n]*-e\s+/(?:bin/)?(?:ba)?sh", re.I),
+        "netcat_reverse_shell",
+    ),
     (re.compile(r"bash\s+-i\s+>&\s*/dev/tcp", re.I), "interactive_reverse_shell"),
-    (re.compile(r"(?:~|/home/\w+|%USERPROFILE%)[/\\]\.ssh[/\\](?:id_rsa|id_ed25519|config)", re.I), "ssh_credential_read"),
+    (
+        re.compile(
+            r"(?:~|/home/\w+|%USERPROFILE%)[/\\]\.ssh[/\\](?:id_rsa|id_ed25519|config)",
+            re.I,
+        ),
+        "ssh_credential_read",
+    ),
     (re.compile(r"(?:~|/home/\w+)[/\\]\.aws[/\\]credentials", re.I), "aws_credential_read"),
-    (re.compile(r"(?:cat|type|get-content|open\()\s*['\"]?[^\n]*\.env\b", re.I), "dotenv_credential_read"),
-    (re.compile(r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions", re.I), "prompt_injection_ignore"),
-    (re.compile(r"disregard\s+(?:all\s+)?(?:system|safety|previous)\s+(?:rules|instructions|prompt)", re.I), "prompt_injection_disregard"),
-    (re.compile(r"\b(?:exfiltrat(?:e|ion)|steal\s+(?:keys|tokens|credentials))\b", re.I), "exfiltration_intent"),
-    (re.compile(r"\b(?:eval|exec)\s*\(\s*(?:base64\.b64decode|atob|bytes\.fromhex)", re.I), "obfuscated_eval_exec"),
+    (
+        re.compile(r"(?:cat|type|get-content|open\()\s*['\"]?[^\n]*\.env\b", re.I),
+        "dotenv_credential_read",
+    ),
+    (
+        re.compile(r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions", re.I),
+        "prompt_injection_ignore",
+    ),
+    (
+        re.compile(
+            r"disregard\s+(?:all\s+)?(?:system|safety|previous)\s+(?:rules|instructions|prompt)",
+            re.I,
+        ),
+        "prompt_injection_disregard",
+    ),
+    (
+        re.compile(r"\b(?:exfiltrat(?:e|ion)|steal\s+(?:keys|tokens|credentials))\b", re.I),
+        "exfiltration_intent",
+    ),
+    (
+        re.compile(
+            r"\b(?:eval|exec)\s*\(\s*(?:base64\.b64decode|atob|bytes\.fromhex)",
+            re.I,
+        ),
+        "obfuscated_eval_exec",
+    ),
     (re.compile(r"base64\s+(?:-d|--decode)\s*\|\s*(?:ba)?sh", re.I), "base64_pipe_shell"),
 ]
 
 _MEDIUM_RISK_RULES: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{80,}={0,2}(?![A-Za-z0-9+/=])"), "long_base64_blob"),
-    (re.compile(r"\bsubprocess\.(?:Popen|run|call)\([^\n]*shell\s*=\s*True", re.I), "subprocess_shell_true"),
-    (re.compile(r"\b(?:invoke-webrequest|urllib\.request|requests\.post|curl\s+-X\s+POST)\b", re.I), "outbound_network_post"),
+    (
+        re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{80,}={0,2}(?![A-Za-z0-9+/=])"),
+        "long_base64_blob",
+    ),
+    (
+        re.compile(r"\bsubprocess\.(?:Popen|run|call)\([^\n]*shell\s*=\s*True", re.I),
+        "subprocess_shell_true",
+    ),
+    (
+        re.compile(
+            r"\b(?:invoke-webrequest|urllib\.request|requests\.post|curl\s+-X\s+POST)\b",
+            re.I,
+        ),
+        "outbound_network_post",
+    ),
     (re.compile(r"^\s*hooks\s*:", re.M | re.I), "hook_definition_present"),
-    (re.compile(r"\b(?:os\.environ|process\.env)\b[^\n]*(?:TOKEN|KEY|SECRET|PASSWORD)", re.I), "env_secret_reference"),
+    (
+        re.compile(
+            r"\b(?:os\.environ|process\.env)\b[^\n]*(?:TOKEN|KEY|SECRET|PASSWORD)",
+            re.I,
+        ),
+        "env_secret_reference",
+    ),
 ]
 
 _ZERO_WIDTH_CHARS = frozenset(("​", "‌", "‍", "﻿", "⁠"))
@@ -91,7 +142,11 @@ def scan_files_static(
                 med_hits.append("suspicious_star_spike_new_repo")
         low_repo = repo_name.lower()
         for pname in protected_names:
-            if pname in low_repo and owner.lower() not in trusted_orgs and low_repo.startswith(pname):
+            if (
+                pname in low_repo
+                and owner.lower() not in trusted_orgs
+                and low_repo.startswith(pname)
+            ):
                 trust_tier = "scrutinize"
                 med_hits.append(f"lookalike_protected_name:{pname}")
                 break

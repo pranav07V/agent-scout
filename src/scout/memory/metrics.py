@@ -12,7 +12,8 @@ def compute_metrics(db: ScoutDB, *, days: int = 7) -> dict[str, Any]:
     since = (datetime.now(UTC) - timedelta(days=days)).isoformat()
 
     proposals = db.conn.execute(
-        "SELECT COUNT(*) AS c FROM decisions WHERE stage='propose' AND verdict='pr_opened' AND ts >= ?",
+        "SELECT COUNT(*) AS c FROM decisions "
+        "WHERE stage='propose' AND verdict='pr_opened' AND ts >= ?",
         (since,),
     ).fetchone()["c"]
 

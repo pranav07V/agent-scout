@@ -61,7 +61,11 @@ def fetch_bluesky(
                         title=slug or clean,
                         text=text[:1500],
                         source="bluesky",
-                        kind_hint="skill" if "skill" in text.lower() else ("repo" if slug else "tool_site"),
+                        kind_hint=(
+                            "skill"
+                            if "skill" in text.lower()
+                            else ("repo" if slug else "tool_site")
+                        ),
                         signals={"likes": likes, "reposts": reposts},
                         metadata=meta,
                     )

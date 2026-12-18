@@ -33,7 +33,8 @@ def compute_heuristic_score(item: dict[str, Any], cfg: ScoutConfig) -> tuple[boo
     # Composite priority: source weight + skill_md boost + log-scaled stars (never raw stars!)
     base_weight = float(weights.get(source, 1.0))
     skill_bonus = 2.5 if has_skill_md else 0.0
-    inbox_bonus = float(cfg.sources.get("inbox", {}).get("priority_boost", 3.0)) if is_inbox else 0.0
+    inbox_boost = float(cfg.sources.get("inbox", {}).get("priority_boost", 3.0))
+    inbox_bonus = inbox_boost if is_inbox else 0.0
     star_term = min(2.0, math.log10(stars + 1.0) * 0.45) if stars > 0 else 0.3
     return True, round(base_weight + skill_bonus + inbox_bonus + star_term, 3), ""
 
@@ -61,7 +62,12 @@ def filter_and_rank_discovered(
             f"{item['title']} {item['summary'][:200]}", exclude_id=item_id, limit=3
         )
         dup_match = next(
-            (s for s in similar if s["status"] in ("approved", "pr_opened") and s["title"].lower() == item["title"].lower()),
+            (
+                s
+                for s in similar
+                if s["status"] in ("approved", "pr_opened")
+                and s["title"].lower() == item["title"].lower()
+            ),
             None,
         )
         if dup_match is not None:
