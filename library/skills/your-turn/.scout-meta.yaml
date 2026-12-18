@@ -1,0 +1,9 @@
+slug: your-turn
+kind: skill
+bot_written: false
+source_url: https://github.com/ryusukeokimatsu/your-turn
+source_path: skills/board/SKILL.md
+commit_sha: 4772038c656d68347134e4f9cd8e51471e00414a
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-18T12:17:36.013138+00:00'
