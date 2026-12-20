@@ -1,0 +1,9 @@
+slug: lintlang
+kind: skill
+bot_written: false
+source_url: https://github.com/hermes-labs-ai/lintlang
+source_path: .agents/skills/lintlang-release/SKILL.md
+commit_sha: 10b686b437a6ee4a7e403157b85e6e5929c2af68
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-20T05:04:27.870166+00:00'
