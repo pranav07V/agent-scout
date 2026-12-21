@@ -1,0 +1,9 @@
+slug: model-tier-advisor
+kind: skill
+bot_written: false
+source_url: https://github.com/lZXGl/model-tier-advisor
+source_path: SKILL.md
+commit_sha: 11849ec4f2af0cff06f9765749b604b5b3f50452
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-21T05:46:33.526993+00:00'
