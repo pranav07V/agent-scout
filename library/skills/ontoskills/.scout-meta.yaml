@@ -1,0 +1,9 @@
+slug: ontoskills
+kind: skill
+bot_written: false
+source_url: https://github.com/mareasw/ontoskills
+source_path: site/public/agent-skills/ontomcp-driver/SKILL.md
+commit_sha: 714669f059472fa71d9301f33823dd0a6a690f7b
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-22T00:43:23.791207+00:00'
