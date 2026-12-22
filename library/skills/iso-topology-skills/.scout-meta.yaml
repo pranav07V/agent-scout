@@ -1,0 +1,9 @@
+slug: iso-topology-skills
+kind: skill
+bot_written: false
+source_url: https://github.com/NexusFox88/iso-topology-skills
+source_path: skills/draw-iso-diagram/SKILL.md
+commit_sha: bb04964f096883781718acf9fca167c1cfecbd8d
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-22T00:43:40.236211+00:00'
