@@ -1,0 +1,9 @@
+slug: rewrite-it-in-rust
+kind: skill
+bot_written: false
+source_url: https://github.com/luckberonne/rewrite-it-in-rust
+source_path: skills/c-to-rust/SKILL.md
+commit_sha: 09291f084d87c902cdc416d279243f0ea08d26ce
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-23T06:05:55.174493+00:00'
