@@ -1,0 +1,118 @@
+---
+name: omni-use
+description: Drive Browser, Desktop, Android and iOS through one minimal CLI or 6-tool MCP server. Use whenever a task needs to inspect or interact with a GUI: targets → snapshot → act → wait, with @eN refs and structured JSON envelopes.
+---
+
+# omni-use — Agent Playbook
+
+One execution surface for **Browser**, **Desktop**, **Android** and **iOS**. No recipes, no inbox, no brain: discover a target, snapshot its accessibility tree, act via `@eN` refs, and wait declaratively.
+
+## Core loop
+
+```
+targets  →  snapshot  →  act  →  wait  →  snapshot
+```
+
+1. **Discover**: `omni-use targets --json` (or MCP `omni_targets`) lists targets and capabilities.
+2. **Observe**: `omni-use snapshot <target> --json` (MCP `omni_snapshot`). Interactive elements get deterministic short refs `@e1`, `@e2`, …
+3. **Act**: `omni-use act <target> click --ref @e2 --json` (MCP `omni_act`). One atomic action per call.
+4. **Wait**: `omni-use wait <target> --text "Order placed" --timeout 5000 --json` (MCP `omni_wait`). Never poll with `sleep`.
+5. **Re-observe**: take a fresh `snapshot`. Refs can change after navigation or tree changes; a stale ref returns `stale_ref` — snapshot again instead of guessing.
+
+## Target URIs
+
+| Surface | Examples |
+| --- | --- |
+| Browser | `browser:chrome`, `browser:chrome:<tabId>`, `browser:edge`, `browser:edge:<tabId>` |
+| Desktop | `desktop:app/Notes`, `desktop:window/101` |
+| Android | `android:<serial>` |
+| iOS | `ios:sim/<udid>`, `ios:device/<udid>` |
+| Remote relay | `remote:<host>/<innerTarget>` (e.g. `remote:cortana/browser:chrome:123`) |
+
+## Bundled official upstream engines (all four surfaces)
+
+Official upstream engines ship **inside omni-use** — install only `omni-use`; no separate global `agent-browser`, `agent-desktop`, `chrome-devtools-mcp` or `mobile-mcp` install is required. Drivers resolve the bundled JS entrypoints from `node_modules` and run them with `node`, identically on Windows/Linux/macOS.
+
+| Surface | Bundled official upstream engine(s) | Enable / optional fallback |
+| --- | --- | --- |
+| Browser | Vercel `agent-browser` CLI (default) · Google `chrome-devtools-mcp` | Enable remote debugging in Chrome/Edge at `chrome://inspect/#remote-debugging` (or pass `--cdp-url`); no global install needed (optional fallback: `npm i -g agent-browser` / `npx -y chrome-devtools-mcp@latest --autoConnect`) |
+| Desktop | `agent-desktop` (bundled) · `open-computer-use` (`ocu`) · `orca computer` | Bundled `agent-desktop` is used automatically; grant Accessibility + Screen Recording. Optional alternates: `npm i -g open-computer-use` (stdio MCP via `open-computer-use mcp` / `ocu mcp`) or Orca with `orca computer --help` |
+| Android | `@mobilenext/mobile-mcp` (bundled) | Install Android platform-tools (`adb`) and boot an emulator/USB device with USB debugging |
+| iOS | `@mobilenext/mobile-mcp` (bundled) | Install Xcode and boot an iOS Simulator or connect a paired device |
+
+## CLI cheat sheet
+
+```bash
+omni-use targets [--surface browser|desktop|android|ios] [--capabilities] [--json]
+omni-use snapshot <target> [-i|--interactive] [--query <text>] [--max-nodes <n>] [--root @eN] [--full-tree] [--json]
+omni-use act <target> <kind> [--ref @e1] [--x <n>] [--y <n>] [--text "..."] [--url "..."] [--key Enter] [--direction down] [--expression <js>] [--file <path>]... [--selector <css>] [--foreground] [--json]
+omni-use wait <target> [--text "..."] [--gone "..."] [--enabled @e1|"Button name"] [--timeout <ms>] [--json]
+omni-use screenshot <target> [--out <file>] [--full-page] [--format png|jpeg|webp] [--json]
+omni-use session acquire|release|list|status [target] [--foreground] [--owner <name>] [--session <id>] [--ttl <ms>] [--json]
+omni-use doctor [--json]
+omni-use relay serve [--host 127.0.0.1] [--port 8766] [--token <secret>] [--allow-insecure-localhost] [--allow-eval] [--upload-dir <dir>]... [--mock]
+omni-use mcp [--transport stdio|http] [--host 127.0.0.1] [--port 8765] [--allow-eval] [--upload-dir <dir>]... [--mock]
+omni-use skills print
+omni-use skills install [--agent claude|codex|orca|generic] [--dir <path>]
+```
+
+Target commands also accept `--cdp-url <url>` (or `OMNI_USE_CDP_URL`) and repeatable `--relay <host>=<url>[,token=<secret>]` (or `OMNI_USE_RELAYS` JSON host map) to route `remote:<host>/<innerTarget>` through an HTTP relay.
+
+Add `--mock` to any target command for the offline demo driver (no browser or desktop needed).
+
+Relay/MCP are default-safe for high-risk browser primitives: `eval` is denied unless started with `--allow-eval` or `OMNI_USE_ALLOW_EVAL=1`; `upload` is denied unless `--upload-dir <dir>` (repeatable) or `OMNI_USE_UPLOAD_DIRS` is set. Paths are canonicalized (symlinks/`..`) and must remain inside allowed directories; violations return `permission_denied`. CLI `act` accepts the same `--allow-eval` / `--upload-dir` flags. `targets` without `--surface` tolerates unavailable surfaces, returning ready targets plus `data.unavailable`.
+
+Action kinds: `click`, `right-click`, `type` (appends), `fill` (replaces), `press`/`key` (`--key Enter|Tab|Escape`), `scroll` (`--direction`, `--amount`), `navigate`/`goto`/`open` (`--url`), `focus`, `hover`, `tab-open` (`--url`), `tab-close`, `eval` (`--expression <js>`), `upload` (`--ref` or `--selector`, repeatable `--file <path>`). Desktop `click`/`right-click`/`scroll` can target window-relative logical coordinates with `--x <n> --y <n>` instead of `--ref`; coordinate actions require `foreground: true` (or a foreground session lease) and otherwise fail with `background_unavailable`.
+
+## MCP tools (exactly six)
+
+`omni_targets`, `omni_snapshot`, `omni_act`, `omni_wait`, `omni_screenshot`, `omni_session`.
+
+Every tool accepts the same parameters as its CLI counterpart and returns a JSON text envelope:
+
+```json
+{ "ok": true, "target": "browser:chrome:1", "data": { "...": "..." }, "snapshot": { "text": "...", "treeDiff": false, "refs": { "@e1": { "role": "button", "name": "Submit order" } }, "nodeCount": 14, "truncated": false } }
+{ "ok": false, "target": "browser:chrome:1", "error": { "code": "covered", "message": "...", "retryable": false, "sideEffectDelivered": "no", "hint": "..." } }
+```
+
+## Reading snapshots
+
+- Lines are `- role "name" [value=...] [focused] [disabled] [ref=@eN]`, indented by depth.
+- After the first snapshot, unchanged trees return `"No change in accessibility tree"` with `treeDiff: true`. Changed lines are prefixed `~`, removed ranges `-`. Added/reparented nodes fall back to the full tree (`treeDiff: false`) — always check `treeDiff` before assuming the text is the whole tree.
+- Use `--query <text>` (case-insensitive, keeps ancestors) or `-i/--interactive` to keep context small. Use `--root @eN` to snapshot only that element and its descendants (on Orca this maps to `get-app-state --element-index <n>`, much faster on heavy web pages). Use `--full-tree` to force a full snapshot.
+- Truncation shows `... N more not shown (snapshot limit)`; narrow with `--query` instead of raising limits blindly.
+
+## Hard rules
+
+- **Never use `sleep` or fixed delays.** Use `wait --text`, `wait --gone`, or `wait --enabled`; if it times out (`wait_timeout`), take a fresh snapshot and reassess.
+- **Never try to bypass login walls, CAPTCHAs, or human verification.** On `needs_login`, ask the user to sign in. On `challenge_detected`, stop and ask the user to complete the verification manually. Do not retry or script around it.
+- **Two-policy desktop focus model (background by default):**
+  - Default to **background** (`foreground` is off): snapshots, waits, screenshots, `fill`, ref-based `type`, and ref-based `click`/`scroll` never raise or switch windows; `act` reports `delivery: "background"` (or `"foreground"` only when a foreground path was actually used). Coordinate `click`/`right-click`/`scroll` actions are foreground-only and reject with `background_unavailable` when `foreground` is off, without side effects.
+  - If a desktop action needs foreground and fails with `background_unavailable`, acquire **one** foreground lease (`session acquire <target> --foreground` / MCP `omni_session` with `foreground: true`) and run the following steps with that lease's `sessionId` — do not pass `--foreground` per step. When a session is active, `omni-use` forwards `--session <sessionId>` to `orca computer`, and `--root @eN` snapshots only that element subtree.
+  - With `foreground: true` on Windows, if upstream reports `window_not_focused` (Windows foreground lock), `omni-use` itself brings the target window to the foreground via the Windows user32 focus helper and retries the action **once** — the user does not need to click the taskbar. If it still reports `window_not_focused` after that single retry (e.g. an elevated/UAC window with UIPI isolation, or another virtual desktop), stop and surface the error (`retryable: false`, `sideEffectDelivered: "no"`); never retry in a loop. `focus` on Windows similarly ensures the launched/reported window is actually raised.
+  - `press`/`key` with `foreground: true` first sends the key **without** `--restore-window`, so an already-open context/popup menu (e.g. after `right-click`) is not dismissed by reactivating the main window; only if upstream returns `background_unavailable` or `window_not_focused` with `sideEffectDelivered: "no"` does it fall back once to `--restore-window` (and the Windows focus helper when needed).
+  - Web pages always use `browser:*` targets and stay in pure background (`agent-browser` / `chrome-devtools-mcp`); never move a tab into `desktop:*` or request foreground for DOM work.
+- **Check `sideEffectDelivered` before retrying any failed act.** `yes` = the effect definitely landed; `maybe` = re-snapshot to verify before retrying; `no` = safe to retry after fixing the cause.
+- **Handle error codes, don't guess:** `invalid_argument`, `not_found`, `stale_ref`, `covered`, `disabled`, `outside_viewport`, `background_unavailable`, `window_not_focused`, `permission_denied`, `needs_login`, `challenge_detected`, `unsupported_capability`, `wait_timeout`, `verification_failed`, `target_offline`, `session_conflict`, `internal_error`.
+- **One agent per target.** When several agents share targets, `session acquire` a lease (or MCP `omni_session`) and pass its `sessionId` to `snapshot`/`act`/`wait`/`screenshot`; add `--foreground` when the lease should allow foreground fallback for its steps, then pass only the `sessionId`. Release it when done. A `session_conflict` means another session owns the target.
+- **Destructive actions** (buy, delete, send, publish, transfer) require explicit confirmation from the user unless they already asked for that exact action.
+- Prefer `--json` in scripts and parse the envelope; CLI exit code is `0` for `ok: true`, `1` for errors.
+
+## Offline demo
+
+```bash
+omni-use targets --mock --json
+omni-use snapshot browser:chrome:1 --mock -i --json   # cookie banner covers Submit order
+omni-use act browser:chrome:1 click --ref @e1 --mock --json   # dismiss "Accept cookies"
+omni-use snapshot browser:chrome:1 --mock --json
+```
+
+## Configure
+
+- **CLI + Skill**: `omni-use skills install --agent claude|codex|orca|generic` (or `--dir <path>`).
+- **MCP (stdio)**: command `npx -y omni-use mcp` (or `omni-use mcp --mock` for offline demos).
+- **MCP (Streamable HTTP)**: `omni-use mcp --transport http --host 127.0.0.1 --port 8765`, endpoint `http://127.0.0.1:8765/mcp`.
+- **Diagnose**: `omni-use doctor` (or `--json`) checks Node version, all four official upstream drivers, and configured relays.
+- **Browser engine**: `OMNI_USE_BROWSER_ENGINE=agent-browser|chrome-devtools-mcp` with optional `OMNI_USE_CDP_URL` / `--cdp-url`.
+- **Relay server**: `omni-use relay serve --host 127.0.0.1 --port 8766 --token $OMNI_USE_RELAY_TOKEN` (use `--allow-insecure-localhost` only for tokenless loopback tests); health check `GET http://127.0.0.1:8766/health`.
+- **Relay client routing**: `--relay cortana=http://cortana:8766,token=<secret>` (repeatable) or `OMNI_USE_RELAYS='{"cortana":{"url":"http://cortana:8766","token":"<secret>"}}'`; then use `remote:cortana/browser:chrome:1`.
