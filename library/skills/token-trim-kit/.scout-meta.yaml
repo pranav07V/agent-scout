@@ -1,0 +1,9 @@
+slug: token-trim-kit
+kind: skill
+bot_written: false
+source_url: https://github.com/z1620697325/token-trim-kit
+source_path: benchmarks/fixtures/bloated/skills/demo/SKILL.md
+commit_sha: 27d0195d5485bb976c16109121b025604b9dedac
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-24T06:12:28.625318+00:00'
