@@ -1,0 +1,9 @@
+slug: tautkit
+kind: skill
+bot_written: false
+source_url: https://github.com/volkan-creator/tautkit
+source_path: skills/context-budget/SKILL.md
+commit_sha: 18e691d2397effab51303fd57de02eefeac00fc1
+risk: low
+trust_tier: scrutinize
+vetted_at: '2026-12-24T06:12:33.880730+00:00'
