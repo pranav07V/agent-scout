@@ -1,0 +1,9 @@
+slug: tstack
+kind: skill
+bot_written: false
+source_url: https://github.com/t3dotgg/tstack
+source_path: skills/babysit-pr/SKILL.md
+commit_sha: b4260d887cf22bd26617cdf86847138577d46414
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-24T06:12:22.182894+00:00'
