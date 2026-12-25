@@ -1,6 +1,16 @@
 # Agent Scout
 
-A **$0, standalone, public-ready** curation bot that discovers AI agent skills (`SKILL.md`), MCP servers, and useful tool websites, vets them through a **3-layer security pipeline**, proposes the best 2–3 per day via GitHub PRs (with optional Telegram alerts), learns from your merge/close verdicts each week, and syncs approved skills into **Google Antigravity**, **Codex CLI**, and **Claude Code** via Windows Directory Junctions / POSIX symlinks.
+[![CI](https://github.com/pranav07V/agent-scout/actions/workflows/ci.yml/badge.svg)](https://github.com/pranav07V/agent-scout/actions/workflows/ci.yml)
+
+Agent Scout finds new AI agent skills (`SKILL.md`), MCP servers and tool websites, checks them for security problems, and proposes up to three a day as pull requests. It runs on GitHub Actions and free API tiers, so it costs nothing to keep going.
+
+Installing a skill means letting an AI agent follow a stranger's instructions. Scout reads them first: a static scanner looks for things like piped shell commands and hidden Unicode, Groq Prompt Guard 2 looks for prompt injection, and a separate LLM call with no tools reads the files for anything the first two missed.
+
+Approved skills sync to Google Antigravity, Codex CLI and Claude Code on your own machine.
+
+## Why there are open pull requests
+
+The bot opens them, and each one waits for me to decide. Merging adds the skill to the library. Closing rejects it. A weekly job reads those decisions and suggests changes to what Scout looks for.
 
 ## Architecture
 
@@ -46,3 +56,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_windows_sync_task.ps1
 ## Connecting Your Local PC Agent (`bridge/scout_bridge.py`)
 
 Copy `bridge/scout_bridge.py` into your local PC agent. It runs a local relevance gate, strips all private data (screenshots, X handles, personal notes), and forwards only scrubbed public URLs via a fine-grained PAT (`SCOUT_INBOX_TOKEN`) scoped solely to this repo.
+
+## Tests
+
+```bash
+pip install -e ".[dev]"
+ruff check .
+pytest -q
+```
+
+The tests run offline. `tests/fixtures/malicious` holds the samples the scanner has to catch, such as a reverse shell, an encoded PowerShell command and a prompt injection.
