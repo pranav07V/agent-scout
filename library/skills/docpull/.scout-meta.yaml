@@ -1,0 +1,9 @@
+slug: docpull
+kind: skill
+bot_written: false
+source_url: https://github.com/raintree-technology/docpull
+source_path: plugin/skills/docpull-research/SKILL.md
+commit_sha: ded755a6db75d929fb0a1ed1b8b774bed428bf4d
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-25T06:04:21.528275+00:00'
