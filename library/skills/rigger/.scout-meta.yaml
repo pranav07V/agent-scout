@@ -1,0 +1,9 @@
+slug: rigger
+kind: skill
+bot_written: false
+source_url: https://github.com/granteagon/rigger
+source_path: examples/click/click-cli-delivery/SKILL.md
+commit_sha: 896e9c8dc03844089ee69c63b410afe9347e9375
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-26T05:57:49.952443+00:00'
