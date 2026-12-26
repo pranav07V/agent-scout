@@ -1,0 +1,9 @@
+slug: skill-scout
+kind: skill
+bot_written: false
+source_url: https://github.com/Neverdecel/skill-scout
+source_path: examples/terraform-plan-review/SKILL.md
+commit_sha: 1d8346b0fe7330914324e8f843014f20dc7452c3
+risk: low
+trust_tier: scrutinize
+vetted_at: '2026-12-26T05:57:44.698047+00:00'
