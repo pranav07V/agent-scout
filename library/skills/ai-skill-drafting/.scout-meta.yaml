@@ -1,0 +1,9 @@
+slug: ai-skill-drafting
+kind: skill
+bot_written: false
+source_url: https://github.com/LevyBytes/AI-skill-drafting
+source_path: SKILL.md
+commit_sha: c73a6e359b37532aa81d1f2ab099d8b1421e68dc
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-26T05:57:37.880145+00:00'
