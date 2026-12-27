@@ -1,0 +1,9 @@
+slug: agent-skills
+kind: skill
+bot_written: false
+source_url: https://github.com/Marid5/agent-skills
+source_path: skills/docker-disk-hygiene/SKILL.md
+commit_sha: c7afa54c9cef7fe944a3b9558c86af14529611d4
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-20T05:04:38.756094+00:00'
