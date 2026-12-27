@@ -1,0 +1,9 @@
+slug: swarm-it
+kind: skill
+bot_written: false
+source_url: https://github.com/LoveChef/swarm-it
+source_path: skills/swarm-it/SKILL.md
+commit_sha: f9ea24dd23bf88337276a563932bb8584422b992
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-25T06:04:33.799808+00:00'
