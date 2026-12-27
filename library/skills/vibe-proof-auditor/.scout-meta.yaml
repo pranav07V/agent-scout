@@ -1,0 +1,9 @@
+slug: vibe-proof-auditor
+kind: skill
+bot_written: false
+source_url: https://github.com/pedroknigge/vibe-proof-auditor
+source_path: SKILL.md
+commit_sha: 4f37e4fdc4d0316c6bfe6514ebb51b5bec22c306
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-27T05:52:28.115167+00:00'
