@@ -1,0 +1,9 @@
+slug: omni-use
+kind: skill
+bot_written: false
+source_url: https://github.com/JaggerH/omni-use
+source_path: SKILL.md
+commit_sha: 2c4ecd4be43570ff3942ace6d9a2bed632d3cc7b
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-23T06:06:01.980527+00:00'
