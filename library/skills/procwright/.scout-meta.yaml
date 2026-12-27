@@ -1,0 +1,9 @@
+slug: procwright
+kind: skill
+bot_written: false
+source_url: https://github.com/m4bwav/procwright
+source_path: skills/procwright/SKILL.md
+commit_sha: e2ebe60d11790f228c63a663be7cc2ed57a38846
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-19T05:16:14.503572+00:00'
