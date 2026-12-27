@@ -1,0 +1,9 @@
+slug: skills
+kind: skill
+bot_written: false
+source_url: https://github.com/max1874/skills
+source_path: agy-worker/SKILL.md
+commit_sha: c57a6c645991c042c910a82e34ce3bc9d717b4b1
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-27T05:52:34.741797+00:00'
