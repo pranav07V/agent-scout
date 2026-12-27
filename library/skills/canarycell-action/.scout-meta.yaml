@@ -1,0 +1,9 @@
+slug: canarycell-action
+kind: skill
+bot_written: false
+source_url: https://github.com/redpeak-software/canarycell-action
+source_path: SKILL.md
+commit_sha: f76f56ca3d0da134f57612986a2d13cdf8b393bc
+risk: low
+trust_tier: scrutinize
+vetted_at: '2026-12-21T05:46:26.363921+00:00'
