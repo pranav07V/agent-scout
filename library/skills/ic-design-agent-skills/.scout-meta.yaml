@@ -1,0 +1,9 @@
+slug: ic-design-agent-skills
+kind: skill
+bot_written: false
+source_url: https://github.com/ai4icer/ic-design-agent-skills
+source_path: skills/ai-paper-research/SKILL.md
+commit_sha: 687bb648da85f238f606fd24948634aa6b0e1cca
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-25T06:04:28.075375+00:00'
