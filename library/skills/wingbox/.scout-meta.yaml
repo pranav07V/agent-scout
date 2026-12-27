@@ -1,0 +1,9 @@
+slug: wingbox
+kind: skill
+bot_written: false
+source_url: https://github.com/aileron-tech/wingbox
+source_path: SKILL.md
+commit_sha: 1c574818c22e75c9faaa90c4565598193e767fce
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-19T05:16:24.097977+00:00'
