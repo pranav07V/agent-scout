@@ -28,7 +28,7 @@ hygiene:
 source_weights:
   inbox: 1.50
   pc_signal: 1.45
-  github_search: 1.10
+  github_search: 0.85
   directories: 1.05
   bluesky: 1.00
   hn: 1.00
