@@ -1,0 +1,9 @@
+slug: ascend-kernel-forge
+kind: skill
+bot_written: false
+source_url: https://github.com/zabr1314/ascend-kernel-forge
+source_path: skills/amd-mi300x-gfx942/SKILL.md
+commit_sha: 64642d6d1886217cb860aeed8e33a7af18a16014
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-28T06:40:08.991586+00:00'
