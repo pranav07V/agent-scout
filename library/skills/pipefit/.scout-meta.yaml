@@ -1,0 +1,9 @@
+slug: pipefit
+kind: skill
+bot_written: false
+source_url: https://github.com/xiaoyuzhou21/pipefit
+source_path: examples/describe-demo/deploy-helper/SKILL.md
+commit_sha: ff42352143461f2bd727ac92302271c88b41451c
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-28T06:39:56.391364+00:00'
