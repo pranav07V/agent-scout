@@ -1,0 +1,9 @@
+slug: mcptoon
+kind: skill
+bot_written: false
+source_url: https://github.com/activeing123/mcptoon
+source_path: claude-code-plugin/skills/mcptoon/SKILL.md
+commit_sha: 7fca3eddd9d7efe3ecdb913c1d158b91f209df7a
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-28T06:40:03.294622+00:00'
