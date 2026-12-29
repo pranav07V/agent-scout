@@ -1,0 +1,9 @@
+slug: agent-orchestration
+kind: skill
+bot_written: false
+source_url: https://github.com/swarm-ax/agent-orchestration
+source_path: .agents/skills/agent-doc-review-loop/SKILL.md
+commit_sha: e2ecc96e48180d0ef83e545c5c3b69fafa2d4e7c
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-29T07:13:26.713707+00:00'
