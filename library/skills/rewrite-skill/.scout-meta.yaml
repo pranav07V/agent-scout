@@ -1,0 +1,9 @@
+slug: rewrite-skill
+kind: skill
+bot_written: false
+source_url: https://github.com/dogankirnaz/rewrite-skill
+source_path: SKILL.md
+commit_sha: 187866db4b44f30d98b4e8ae9d030c11b98ede45
+risk: low
+trust_tier: scrutinize
+vetted_at: '2026-12-29T07:13:32.326469+00:00'
