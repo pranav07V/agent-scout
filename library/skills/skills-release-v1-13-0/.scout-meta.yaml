@@ -1,0 +1,9 @@
+slug: skills-release-v1-13-0
+kind: skill
+bot_written: false
+source_url: https://github.com/vercel-labs/skills/releases/tag/v1.13.0
+source_path: .automations/pr-labeling/skills/pr-labeling/SKILL.md
+commit_sha: f58cf8a2efce7e17020659d6d2b876f7eafcb878
+risk: medium
+trust_tier: trusted_org
+vetted_at: '2026-12-29T07:13:20.161680+00:00'
