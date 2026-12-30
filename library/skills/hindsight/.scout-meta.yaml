@@ -1,0 +1,9 @@
+slug: hindsight
+kind: skill
+bot_written: false
+source_url: https://github.com/mahdidaemon/hindsight
+source_path: agent-skill/hindsight/SKILL.md
+commit_sha: 52ea4a19cf7f05cbf6adc13951a66926c9537502
+risk: low
+trust_tier: standard
+vetted_at: '2026-12-30T06:40:28.881173+00:00'
