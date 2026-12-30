@@ -1,0 +1,9 @@
+slug: agent-factory
+kind: skill
+bot_written: false
+source_url: https://github.com/DwDestiny/agent-factory
+source_path: .agents/skills/ci-agent-factory/SKILL.md
+commit_sha: a9bbbe28e9af573fda19f70f21caf2d7b6109c3e
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-30T06:40:34.980173+00:00'
