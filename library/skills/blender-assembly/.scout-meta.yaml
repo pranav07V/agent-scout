@@ -1,0 +1,9 @@
+slug: blender-assembly
+kind: skill
+bot_written: false
+source_url: https://github.com/vbncato/blender-assembly
+source_path: skills/blender-assembly/SKILL.md
+commit_sha: 2a146d8541f450db73cfa43b1d5441bc16586072
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2026-12-31T06:33:04.606604+00:00'
