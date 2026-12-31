@@ -1,0 +1,9 @@
+slug: agent-ablate
+kind: skill
+bot_written: false
+source_url: https://github.com/portdeveloper/agent-ablate
+source_path: benchmarks/modern-stack/skills/drizzle/SKILL.md
+commit_sha: 95adf91d8ea75d5d82e683ae8da20c605b1486af
+risk: low
+trust_tier: scrutinize
+vetted_at: '2026-12-31T06:32:58.583525+00:00'
