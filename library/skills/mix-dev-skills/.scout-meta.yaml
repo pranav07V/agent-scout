@@ -1,0 +1,9 @@
+slug: mix-dev-skills
+kind: skill
+bot_written: false
+source_url: https://github.com/Donnici/mix-dev-skills
+source_path: skills/mix-analyze/SKILL.md
+commit_sha: 150a5fe8fa854207fe2071568fbedc3da36b0646
+risk: medium
+trust_tier: standard
+vetted_at: '2026-12-31T06:32:51.310974+00:00'
