@@ -1,0 +1,9 @@
+slug: briefbench
+kind: skill
+bot_written: false
+source_url: https://github.com/Freedom-QX/briefbench
+source_path: skills/brief/SKILL.md
+commit_sha: 8985d05f8c1480855559eed92b8846e3b3085258
+risk: medium
+trust_tier: standard
+vetted_at: '2027-01-01T07:05:57.656230+00:00'
