@@ -1,0 +1,9 @@
+slug: craftbag
+kind: skill
+bot_written: false
+source_url: https://github.com/craftbag/craftbag
+source_path: demo/workspace/.agents/skills/review-pr/SKILL.md
+commit_sha: d76591c440cdb56e4fac75a02ed322457637e1b8
+risk: medium
+trust_tier: standard
+vetted_at: '2027-01-01T07:05:51.645124+00:00'
