@@ -1,0 +1,9 @@
+slug: x-post-reader
+kind: skill
+bot_written: false
+source_url: https://github.com/escape9th/x-post-reader
+source_path: SKILL.md
+commit_sha: 36b69732f40e42d1bbec29e8e1127e29621d2fe4
+risk: medium
+trust_tier: standard
+vetted_at: '2027-01-02T06:25:57.799819+00:00'
