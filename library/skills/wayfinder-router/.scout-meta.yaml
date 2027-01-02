@@ -1,0 +1,9 @@
+slug: wayfinder-router
+kind: skill
+bot_written: false
+source_url: https://github.com/SanjithTammana/wayfinder-router
+source_path: SKILL.md
+commit_sha: e3c8647db181ca88a9e0080aa9e4b85eba2dd52f
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2027-01-02T06:25:47.544652+00:00'
