@@ -1,0 +1,9 @@
+slug: jlc-fab-verify
+kind: skill
+bot_written: false
+source_url: https://github.com/xuxiaojiu0701-collab/jlc-fab-verify
+source_path: skills/jlc-fab-verify/SKILL.md
+commit_sha: ed43c6f84427a0cfffea7cdbc6038b1a175b52e2
+risk: medium
+trust_tier: scrutinize
+vetted_at: '2027-01-02T06:26:03.331597+00:00'
