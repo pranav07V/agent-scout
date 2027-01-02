@@ -1,0 +1,9 @@
+slug: forge-mcp
+kind: skill
+bot_written: false
+source_url: https://github.com/theagentforge/forge-mcp
+source_path: skills/forge-check-before-install/SKILL.md
+commit_sha: 3b4c859303ef632217e2e20ba96c9f5cfc63a1ef
+risk: medium
+trust_tier: standard
+vetted_at: '2027-01-02T06:25:53.999008+00:00'
